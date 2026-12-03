@@ -1,0 +1,177 @@
+<!-- Phase UI-4: Version compare (New, Still open, Resolved) -->
+{% extends "base.html" %}
+
+{% block title %}Compare Versions — {{ project.title }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="compare-header">
+    <div>
+        <h1>Compare Versions</h1>
+        <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ project.title }}</p>
+    </div>
+    <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">← Back to project</a>
+</div>
+
+<!-- Version selector -->
+<form method="get" class="report-filters" style="margin-bottom: var(--space-xl);">
+    <div class="filter-group">
+        <label for="from_version">From version</label>
+        <select id="from_version" name="from_version" required>
+            {% for doc in documents %}
+                <option value="{{ doc.version_no }}" {% if compare and compare.from_version == doc.version_no %}selected{% endif %}>Version {{ doc.version_no }} ({{ doc.created_at.strftime('%d %b %Y') }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="to_version">To version</label>
+        <select id="to_version" name="to_version" required>
+            {% for doc in documents %}
+                <option value="{{ doc.version_no }}" {% if compare and compare.to_version == doc.version_no %}selected{% endif %}>Version {{ doc.version_no }} ({{ doc.created_at.strftime('%d %b %Y') }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="button button-primary">Compare</button>
+</form>
+
+{% if compare %}
+<!-- Tabs -->
+<div class="compare-tabs">
+    <button type="button" class="compare-tab active" data-tab="new">New ({{ compare.new_findings|length }})</button>
+    <button type="button" class="compare-tab" data-tab="persisting">Still open ({{ compare.persisting_findings|length }})</button>
+    <button type="button" class="compare-tab" data-tab="resolved">Resolved ({{ compare.resolved_findings|length }})</button>
+</div>
+
+<!-- New findings -->
+<div class="compare-section active" id="tab-new">
+    {% if compare.new_findings %}
+        {% for finding in compare.new_findings %}
+        <article class="finding-card {{ finding.severity }}">
+            <header class="finding-header">
+                <div class="finding-meta">
+                    {{ badge(finding.category) }}
+                    {{ severity_badge(finding.severity) }}
+                    <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
+                </div>
+            </header>
+            <div class="finding-body">
+                <p class="finding-explanation">{{ finding.explanation }}</p>
+                {% if finding.evidence %}
+                <details class="finding-evidence">
+                    <summary>Evidence ({{ finding.evidence|length }} passage{{ 's' if finding.evidence|length != 1 else '' }})</summary>
+                    <ol>
+                        {% for ev in finding.evidence %}
+                        <li>
+                            <cite>Section {{ ev.section_id }}</cite>
+                            <blockquote>{{ ev.quote }}</blockquote>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </details>
+                {% endif %}
+                <div class="finding-question">
+                    <strong>Examiner's question:</strong> {{ finding.examiner_question }}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="compare-empty">
+            <p>No new findings in this version.</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Persisting findings -->
+<div class="compare-section" id="tab-persisting">
+    {% if compare.persisting_findings %}
+        {% for finding in compare.persisting_findings %}
+        <article class="finding-card {{ finding.severity }}">
+            <header class="finding-header">
+                <div class="finding-meta">
+                    {{ badge(finding.category) }}
+                    {{ severity_badge(finding.severity) }}
+                    <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
+                </div>
+            </header>
+            <div class="finding-body">
+                <p class="finding-explanation">{{ finding.explanation }}</p>
+                {% if finding.evidence %}
+                <details class="finding-evidence">
+                    <summary>Evidence ({{ finding.evidence|length }} passage{{ 's' if finding.evidence|length != 1 else '' }})</summary>
+                    <ol>
+                        {% for ev in finding.evidence %}
+                        <li>
+                            <cite>Section {{ ev.section_id }}</cite>
+                            <blockquote>{{ ev.quote }}</blockquote>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </details>
+                {% endif %}
+                <div class="finding-question">
+                    <strong>Examiner's question:</strong> {{ finding.examiner_question }}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="compare-empty">
+            <p>No persisting findings.</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Resolved findings -->
+<div class="compare-section" id="tab-resolved">
+    {% if compare.resolved_findings %}
+        {% for finding in compare.resolved_findings %}
+        <article class="finding-card {{ finding.severity }}" style="opacity: 0.7;">
+            <header class="finding-header">
+                <div class="finding-meta">
+                    {{ badge(finding.category) }}
+                    {{ severity_badge(finding.severity) }}
+                    <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
+                    <span class="badge badge-neutral">Resolved</span>
+                </div>
+            </header>
+            <div class="finding-body">
+                <p class="finding-explanation">{{ finding.explanation }}</p>
+                {% if finding.evidence %}
+                <details class="finding-evidence">
+                    <summary>Evidence ({{ finding.evidence|length }} passage{{ 's' if finding.evidence|length != 1 else '' }})</summary>
+                    <ol>
+                        {% for ev in finding.evidence %}
+                        <li>
+                            <cite>Section {{ ev.section_id }}</cite>
+                            <blockquote>{{ ev.quote }}</blockquote>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </details>
+                {% endif %}
+                <div class="finding-question">
+                    <strong>Examiner's question:</strong> {{ finding.examiner_question }}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="compare-empty">
+            <p>No resolved findings.</p>
+        </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<script>
+    // Tab switching
+    document.querySelectorAll('.compare-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.compare-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.compare-section').forEach(s => s.classList.remove('active'));
+            tab.classList.add('active');
+            document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        });
+    });
+</script>
+{% endblock %}

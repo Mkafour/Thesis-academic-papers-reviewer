@@ -1,0 +1,99 @@
+<!-- Phase UI-3: Stage checklist with progress.js polling -->
+{% extends "base.html" %}
+
+{% block title %}Audit Progress — {{ document.file_name }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="progress-header">
+    <h1 class="progress-title">Audit Progress</h1>
+    <p class="progress-meta">{{ document.file_name }} — Version {{ document.version_no }}</p>
+</div>
+
+<!-- Queued state (NEW UI-5) -->
+{% if job_status == "queued" %}
+<div class="queued-state" id="queued-state">
+    <div class="queued-icon" aria-hidden="true">⏳</div>
+    <h2>Your audit is queued</h2>
+    <p class="queued-position">Position in queue: <strong id="queue-position">{{ queue_position }}</strong></p>
+    <p class="queued-wait">Estimated wait: <strong id="estimated-wait">{{ estimated_wait }}</strong></p>
+    <div class="queued-progress-bar">
+        <div class="queued-progress-fill" id="queued-progress-fill" style="width: {{ queue_progress }}%;"></div>
+    </div>
+    <p class="queued-note">This page will refresh automatically. You can safely leave and come back later.</p>
+</div>
+{% else %}
+<!-- Running/Completed state -->
+<div class="stage-checklist" id="stage-checklist">
+    <div class="stage-item pending" data-stage="ingest">
+        <div class="stage-icon pending">1</div>
+        <div class="stage-name">Ingest — Parse DOCX, extract text, headings, references</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="segment">
+        <div class="stage-icon pending">2</div>
+        <div class="stage-name">Segment — Split into chapters/sections, compute stable keys</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="extract_ledger">
+        <div class="stage-icon pending">3</div>
+        <div class="stage-name">Extract Ledger — LLM extracts objectives, questions, methods, claims</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="rule_checks">
+        <div class="stage-icon pending">4</div>
+        <div class="stage-name">Rule Checks — Deterministic checks (objectives, citations, certainty, design)</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="cross_check">
+        <div class="stage-icon pending">5</div>
+        <div class="stage-name">Cross-Check — LLM alignment, contradictions, methods fit</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="verify">
+        <div class="stage-icon pending">6</div>
+        <div class="stage-name">Verify — Verbatim quote validation against document text</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+    <div class="stage-item pending" data-stage="assemble_report">
+        <div class="stage-icon pending">7</div>
+        <div class="stage-name">Assemble Report — Rank findings, severity bands, final report</div>
+        <div class="stage-status pending">Pending</div>
+    </div>
+</div>
+
+<!-- Section progress (NEW UI-5: "section X of Y") -->
+<div class="section-progress" id="section-progress" style="display: none;">
+    <h3>Section Progress</h3>
+    <p>Processing section <strong id="current-section-num">0</strong> of <strong id="total-sections">0</strong>: <span id="current-section-name">—</span></p>
+    <div class="section-progress-bar">
+        <div class="section-progress-fill" id="section-progress-fill" style="width: 0%;"></div>
+    </div>
+</div>
+
+<!-- Failure states (NEW UI-5) -->
+<div class="failure-state" id="failure-state" style="display: none;">
+    <div class="failure-icon" aria-hidden="true">⚠️</div>
+    <h2 id="failure-title">Audit could not complete</h2>
+    <p id="failure-message"></p>
+    <div class="failure-actions">
+        <a href="/projects/{{ project.id }}" class="button button-primary">Back to project</a>
+        <button class="button button-ghost" onclick="location.reload()">Retry</button>
+    </div>
+</div>
+{% endif %}
+
+<div style="margin-top: var(--space-xl); text-align: center;">
+    <a href="/projects/{{ project.id }}" class="button button-ghost">Back to project</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/progress.js"></script>
+<script>
+    // Initialize progress polling
+    const jobId = {{ job_id }};
+    const documentId = {{ document.id }};
+    const projectId = {{ project.id }};
+    initProgressPolling(jobId, documentId, projectId);
+</script>
+{% endblock %}

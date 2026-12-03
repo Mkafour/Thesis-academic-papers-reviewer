@@ -1,0 +1,70 @@
+<!-- Phase UI-1: Public landing page -->
+{% extends "base.html" %}
+
+{% block title %}Examiner — AI Dissertation Audit Platform{% endblock %}
+
+{% block content %}
+<section class="hero" aria-labelledby="hero-heading">
+    <div class="container">
+        <h1 id="hero-heading">Examiner</h1>
+        <p class="slogan">We don't write your dissertation. We help you defend it.</p>
+        <a href="/login" class="button button-primary button-lg">Sign in to start</a>
+    </div>
+</section>
+
+<section class="how-it-works" aria-labelledby="how-heading">
+    <div class="container">
+        <h2 id="how-heading">How it works</h2>
+        <ol class="steps">
+            <li>
+                <h3>Upload your dissertation</h3>
+                <p>Submit your DOCX file. We parse the structure, headings, references, and full text — nothing leaves your project.</p>
+            </li>
+            <li>
+                <h3>Run the audit</h3>
+                <p>Our examiner pipeline checks your reasoning: objectives vs findings, methods vs questions, claims vs evidence, citations vs references, and more.</p>
+            </li>
+            <li>
+                <h3>Defend with confidence</h3>
+                <p>Each finding shows the exact passage from your work and the question an examiner would ask. You decide how to respond — no rewrites, no grades.</p>
+            </li>
+        </ol>
+    </div>
+</section>
+
+<section class="never-does" aria-labelledby="never-heading">
+    <div class="container">
+        <h2 id="never-heading">What this will never do</h2>
+        <ul class="never-list">
+            <li>❌ Write, rewrite, or suggest wording for any part of your dissertation</li>
+            <li>❌ Generate literature reviews, methodology text, or conclusions</li>
+            <li>❌ Give a grade, verdict, pass/fail, or AI-detection score</li>
+            <li>❌ Make authorship, ownership, or misconduct determinations</li>
+            <li>❌ Use your content for training</li>
+        </ul>
+        <p class="never-note">All output is formative feedback. You remain the author.</p>
+    </div>
+</section>
+
+<section class="for-who" aria-labelledby="who-heading">
+    <div class="container">
+        <h2 id="who-heading">Who it's for</h2>
+        <p>MSc and PhD students in Business, Management, and related disciplines who want to stress-test their dissertation before submission.</p>
+    </div>
+</section>
+
+<!-- NEW: What it can't see yet (UI-5) -->
+<section class="cant-see" aria-labelledby="cant-see-heading">
+    <div class="container">
+        <h2 id="cant-see-heading">What it can't see yet</h2>
+        <p>Images, charts, and embedded objects are not analysed. Only text content is processed.</p>
+        <ul class="cant-see-list">
+            <li>📊 Charts, graphs, and data visualisations</li>
+            <li>🖼️ Photographs, diagrams, and illustrations</li>
+            <li>📎 Embedded objects (spreadsheets, PDFs, etc.)</li>
+            <li>🔢 Equations rendered as images (text equations are processed)</li>
+        </ul>
+        <p class="cant-see-note">If your dissertation relies on visual evidence, you'll need to describe it in text for the audit to consider it.</p>
+    </div>
+</section>
+{% endblock %}

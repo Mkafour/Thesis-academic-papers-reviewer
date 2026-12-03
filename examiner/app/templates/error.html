@@ -1,0 +1,21 @@
+<!-- Phase UI-1: Generic error page (no details leaked) -->
+{% extends "base.html" %}
+
+{% block title %}Error {{ status_code }} — Examiner{% endblock %}
+
+{% block content %}
+<section class="error-page" aria-labelledby="error-heading">
+    <div class="container">
+        <h1 id="error-heading">Error {{ status_code }}</h1>
+        <p class="error-message">{{ message }}</p>
+        <nav class="error-actions">
+            <a href="/" class="button button-primary">Go home</a>
+            {% if request.state.current_user %}
+                <a href="/projects" class="button button-ghost">My projects</a>
+            {% else %}
+                <a href="/login" class="button button-ghost">Sign in</a>
+            {% endif %}
+        </nav>
+    </div>
+</section>
+{% endblock %}

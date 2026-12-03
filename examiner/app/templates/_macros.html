@@ -1,0 +1,113 @@
+<!-- Phase UI-1: Reusable macros (forms, finding cards, badges, demo banner) -->
+{% macro csrf_input() %}
+    <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+{% endmacro %}
+
+{% macro demo_banner(banner) %}
+    {% if banner and banner.active %}
+    <div class="demo-banner" role="status" aria-live="polite">
+        <div class="container">
+            <span class="demo-banner-icon" aria-hidden="true">⚠</span>
+            <span class="demo-banner-text">{{ banner.message }}</span>
+        </div>
+    </div>
+    {% endif %}
+{% endmacro %}
+
+{% macro flash_messages(messages) %}
+    {% if messages %}
+    <div class="flash-messages" aria-live="polite">
+        {% for message in messages %}
+            <div class="flash flash-{{ message.category }}">{{ message.text }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+{% endmacro %}
+
+{% macro button(label, type="submit", variant="primary", disabled=false) %}
+    <button type="{{ type }}" class="button button-{{ variant }}" {% if disabled %}disabled{% endif %}>
+        {{ label }}
+    </button>
+{% endmacro %}
+
+{% macro input_field(name, label, type="text", value="", required=false, error="", help="") %}
+    <div class="form-field">
+        <label for="{{ name }}">{{ label }}{% if required %}<span class="required" aria-hidden="true">*</span>{% endif %}</label>
+        <input type="{{ type }}" id="{{ name }}" name="{{ name }}" value="{{ value }}" {% if required %}required{% endif %}>
+        {% if error %}<span class="field-error">{{ error }}</span>{% endif %}
+        {% if help %}<span class="field-help">{{ help }}</span>{% endif %}
+    </div>
+{% endmacro %}
+
+{% macro select_field(name, label, options, value="", required=false, error="", help="") %}
+    <div class="form-field">
+        <label for="{{ name }}">{{ label }}{% if required %}<span class="required" aria-hidden="true">*</span>{% endif %}</label>
+        <select id="{{ name }}" name="{{ name }}" {% if required %}required{% endif %}>
+            {% for option in options %}
+                <option value="{{ option[0] }}" {% if option[0] == value %}selected{% endif %}>{{ option[1] }}</option>
+            {% endfor %}
+        </select>
+        {% if error %}<span class="field-error">{{ error }}</span>{% endif %}
+        {% if help %}<span class="field-help">{{ help }}</span>{% endif %}
+    </div>
+{% endmacro %}
+
+{% macro badge(text, variant="neutral") %}
+    <span class="badge badge-{{ variant }}">{{ text }}</span>
+{% endmacro %}
+
+{% macro severity_badge(severity) %}
+    {% set variant = "high" if severity == "high" else "medium" if severity == "medium" else "low" %}
+    <span class="badge badge-{{ variant }}">{{ severity|upper }}</span>
+{% endmacro %}
+
+{% macro finding_card(finding) %}
+    <article class="finding-card" data-finding-id="{{ finding.id }}">
+        <header class="finding-header">
+            <div class="finding-meta">
+                {{ badge(finding.category) }}
+                {{ severity_badge(finding.severity) }}
+                <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
+            </div>
+        </header>
+        <div class="finding-body">
+            <p class="finding-explanation">{{ finding.explanation }}</p>
+            {% if finding.evidence %}
+            <details class="finding-evidence">
+                <summary>Evidence ({{ finding.evidence|length }} passage{{ 's' if finding.evidence|length != 1 else '' }})</summary>
+                <ol>
+                    {% for ev in finding.evidence %}
+                    <li>
+                        <cite>Section {{ ev.section_id }}</cite>
+                        <blockquote>{{ ev.quote }}</blockquote>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </details>
+            {% endif %}
+            <div class="finding-question">
+                <strong>Examiner's question:</strong> {{ finding.examiner_question }}
+            </div>
+        </div>
+        <footer class="finding-actions">
+            <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                {{ csrf_input() }}
+                <input type="hidden" name="status" value="acknowledged">
+                <input type="hidden" name="note" value="">
+                <button type="submit" class="button button-ghost button-sm">Acknowledge</button>
+            </form>
+            <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                {{ csrf_input() }}
+                <input type="hidden" name="status" value="disputed">
+                <input type="hidden" name="note" value="">
+                <button type="submit" class="button button-ghost button-sm">Dispute</button>
+            </form>
+            <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                {{ csrf_input() }}
+                <input type="hidden" name="status" value="dismissed">
+                <input type="hidden" name="note" value="">
+                <button type="submit" class="button button-ghost button-sm">Dismiss</button>
+            </form>
+        </footer>
+    </article>
+{% endmacro %}

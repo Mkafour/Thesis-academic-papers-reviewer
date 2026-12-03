@@ -1,0 +1,46 @@
+<!-- Phase UI-1: Base template with Jinja2 inheritance, CSP nonce, CSS variables -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Examiner — AI Dissertation Audit Platform{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% from "_macros.html" import csrf_input, demo_banner, flash_messages, badge, severity_badge with context %}
+    <header class="site-header" role="banner">
+        <div class="container">
+            <a href="/" class="site-title" aria-label="Examiner home">Examiner</a>
+            <nav class="site-nav" aria-label="Main navigation">
+                {% if request.state.current_user %}
+                    <a href="/projects">Projects</a>
+                    <form action="/logout" method="post" style="display: inline;">
+                        {{ csrf_input() }}
+                        <button type="submit" class="nav-link button-ghost">Sign out ({{ request.state.current_user.display_name }})</button>
+                    </form>
+                {% else %}
+                    <a href="/login" class="button button-primary">Sign in</a>
+                {% endif %}
+            </nav>
+        </div>
+    </header>
+
+    {{ demo_banner(request.state.demo_banner) }}
+
+    <main class="container" role="main">
+        {{ flash_messages(request.state.flash_messages) }}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer" role="contentinfo">
+        <div class="container">
+            <p>Examiner — We don't write your dissertation. We help you defend it.</p>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

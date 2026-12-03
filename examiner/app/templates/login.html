@@ -1,0 +1,27 @@
+<!-- Phase UI-1: Dev login picker (development only) -->
+{% extends "base.html" %}
+
+{% block title %}Sign in — Examiner{% endblock %}
+
+{% block content %}
+<section class="login-page" aria-labelledby="login-heading">
+    <div class="container">
+        <h1 id="login-heading">Sign in to Examiner</h1>
+        <p class="login-subtitle">Development mode — choose a demo user</p>
+
+        <form action="/dev-login" method="post" class="login-form">
+            {{ csrf_input() }}
+            <div class="form-field">
+                <label for="user_id">Demo user</label>
+                <select id="user_id" name="user_id" required>
+                    <option value="1">Alice Researcher (alice@example.com)</option>
+                    <option value="2">Bob Scholar (bob@example.com)</option>
+                </select>
+            </div>
+            <button type="submit" class="button button-primary button-block">Sign in</button>
+        </form>
+
+        <p class="login-note">This dev login is only available when <code>ENV=development</code>.</p>
+    </div>
+</section>
+{% endblock %}

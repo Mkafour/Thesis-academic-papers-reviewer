@@ -1,0 +1,73 @@
+<!-- Phase UI-3: Detected outline with correction fields and Run audit button -->
+{% extends "base.html" %}
+
+{% block title %}Outline — {{ document.file_name }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Outline</h1>
+        <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ document.file_name }} — Version {{ document.version_no }}</p>
+    </div>
+    <div style="display: flex; gap: var(--space-sm);">
+        <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">← Back to project</a>
+        <a href="/documents/{{ document.id }}/ledger" class="button button-primary button-sm">View ledger</a>
+    </div>
+</div>
+
+<!-- Outline tree -->
+<form action="/documents/{{ document.id }}/outline" method="post" class="outline-tree">
+    {{ csrf_input() }}
+    <input type="hidden" name="document_id" value="{{ document.id }}">
+    
+    {% macro render_section(section, all_sections, depth=0) %}
+    <div class="outline-item" data-section-id="{{ section.id }}">
+        <div class="outline-item-header" style="padding-left: {{ depth * 32 + 16 }}px;">
+            <span class="outline-indent">
+                {% if depth > 0 %}→{% endif %}
+            </span>
+            <span class="outline-kind">{{ section.kind|capitalize }}</span>
+            <div class="outline-title" style="flex: 1;">
+                <input type="text" name="section_{{ section.id }}_title" value="{{ section.title }}" aria-label="Section title">
+                <input type="hidden" name="section_{{ section.id }}_id" value="{{ section.id }}">
+                <input type="hidden" name="section_{{ section.id }}_kind" value="{{ section.kind }}">
+                <input type="hidden" name="section_{{ section.id }}_order" value="{{ section.order }}">
+                <input type="hidden" name="section_{{ section.id }}_parent" value="{{ section.parent_id or '' }}">
+            </div>
+            <div class="outline-pages">
+                {% if section.page_start and section.page_end %}
+                    pp. {{ section.page_start }}–{{ section.page_end }}
+                {% elif section.page_start %}
+                    p. {{ section.page_start }}
+                {% else %}
+                    —
+                {% endif %}
+            </div>
+        </div>
+        {% set children = all_sections | selectattr('parent_id', 'equalto', section.id) | list %}
+        {% if children %}
+        <div class="outline-children">
+            {% for child in children %}
+                {{ render_section(child, all_sections, depth + 1) }}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endmacro %}
+    
+    {% set root_sections = sections | selectattr('parent_id', 'equalto', none) | list %}
+    {% for section in root_sections %}
+        {{ render_section(section, sections) }}
+    {% endfor %}
+    
+    <!-- Run audit bar -->
+    <div class="run-audit-bar">
+        <div class="run-audit-info">
+            <strong>Ready to audit?</strong> The pipeline will check objectives, methods, claims, citations, and more.
+        </div>
+        <button type="submit" formaction="/documents/{{ document.id }}/analyze" class="button button-primary button-lg" name="run_audit" value="1">
+            Run audit
+        </button>
+    </div>
+</form>
+{% endblock %}

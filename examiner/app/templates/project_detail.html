@@ -1,0 +1,70 @@
+<!-- Phase UI-2: Project page with version list and upload form -->
+{% extends "base.html" %}
+
+{% block title %}{{ project.title }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="project-detail-header">
+    <h1 class="project-detail-title">{{ project.title }}</h1>
+    <div class="project-detail-meta">
+        <span>{{ project.level }}</span>
+        <span>{{ project.discipline }}</span>
+        <span>{{ project.document_count }} version{{ 's' if project.document_count != 1 else '' }}</span>
+        <span>Created {{ project.created_at.strftime('%d %b %Y') }}</span>
+    </div>
+</div>
+
+<!-- Version list -->
+<section class="version-list" aria-labelledby="versions-heading">
+    <h2 id="versions-heading">Versions</h2>
+    {% if documents %}
+        {% for document in documents %}
+        <article class="version-card">
+            <header class="version-card-header">
+                <div class="version-info">
+                    <span class="version-number">Version {{ document.version_no }}</span>
+                    <span class="version-status {{ document.status }}">{{ document.status|capitalize }}</span>
+                </div>
+                <div class="version-meta">
+                    <span>{{ document.file_name }}</span>
+                    <span>{{ document.created_at.strftime('%d %b %Y %H:%M') }}</span>
+                </div>
+                <div class="version-actions">
+                    {% if document.status == "ready" %}
+                        <a href="/documents/{{ document.id }}/report" class="button button-primary button-sm">View report</a>
+                    {% elif document.status == "processing" %}
+                        <a href="/documents/{{ document.id }}/progress" class="button button-ghost button-sm">View progress</a>
+                    {% else %}
+                        <a href="/documents/{{ document.id }}/outline" class="button button-ghost button-sm">Open outline</a>
+                    {% endif %}
+                </div>
+            </header>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <p>No versions yet. Upload your first dissertation below.</p>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Upload new version form -->
+<form action="/projects/{{ project.id }}/upload" method="post" enctype="multipart/form-data" class="upload-form">
+    {{ csrf_input() }}
+    <h3>Upload new version</h3>
+    <div class="form-field">
+        <label for="file">DOCX file <span class="required" aria-hidden="true">*</span></label>
+        <input type="file" id="file" name="file" accept=".docx" required>
+        <span class="field-help">Maximum 20 MB. Only .docx files accepted.</span>
+    </div>
+    <button type="submit" class="button button-primary">Upload and analyse</button>
+</form>
+
+<!-- Delete project form -->
+<form action="/projects/{{ project.id }}/delete" method="post" class="upload-form" style="margin-top: var(--space-xl); border-color: var(--color-danger);">
+    {{ csrf_input() }}
+    <h3 style="color: var(--color-danger);">Delete project</h3>
+    <p>This will permanently delete the project and all its versions. This cannot be undone.</p>
+    <button type="submit" class="button button-danger" onclick="return confirm('Delete this project and all its versions?')">Delete project</button>
+</form>
+{% endblock %}

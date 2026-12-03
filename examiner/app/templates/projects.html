@@ -1,0 +1,80 @@
+<!-- Phase UI-2: Project list and new-project form -->
+{% extends "base.html" %}
+
+{% block title %}Projects — Examiner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Projects</h1>
+    <button type="button" class="button button-primary" data-toggle="new-project-form">New project</button>
+</div>
+
+<!-- New project form (hidden by default, shown via JS) -->
+<form action="/projects" method="post" id="new-project-form" class="upload-form" style="display: none; margin-bottom: var(--space-xl);">
+    {{ csrf_input() }}
+    <h3>Create new project</h3>
+    <div class="form-field">
+        <label for="title">Title <span class="required" aria-hidden="true">*</span></label>
+        <input type="text" id="title" name="title" required placeholder="e.g. Digital Transformation in UK SMEs">
+    </div>
+    <div class="form-field">
+        <label for="level">Level <span class="required" aria-hidden="true">*</span></label>
+        <select id="level" name="level" required>
+            <option value="">Select level</option>
+            <option value="MSc">MSc</option>
+            <option value="PhD">PhD</option>
+        </select>
+    </div>
+    <div class="form-field">
+        <label for="discipline">Discipline <span class="required" aria-hidden="true">*</span></label>
+        <input type="text" id="discipline" name="discipline" required placeholder="e.g. Business/Management">
+    </div>
+    <div style="display: flex; gap: var(--space-sm);">
+        <button type="submit" class="button button-primary">Create project</button>
+        <button type="button" class="button button-ghost" data-toggle="new-project-form">Cancel</button>
+    </div>
+</form>
+
+{% if projects %}
+<div class="projects-grid">
+    {% for project in projects %}
+    <article class="project-card">
+        <header class="project-card-header">
+            <h2 class="project-card-title">{{ project.title }}</h2>
+            <div class="project-card-meta">
+                <span>{{ project.level }}</span>
+                <span>{{ project.discipline }}</span>
+                <span>{{ project.document_count }} version{{ 's' if project.document_count != 1 else '' }}</span>
+            </div>
+        </header>
+        <div class="project-card-actions">
+            <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">Open</a>
+            <form action="/projects/{{ project.id }}/delete" method="post" style="display: inline;" onsubmit="return confirm('Delete this project and all its versions?')">
+                {{ csrf_input() }}
+                <button type="submit" class="button button-ghost button-sm" style="color: var(--color-danger);">Delete</button>
+            </form>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-state-icon" aria-hidden="true">📁</div>
+    <h2>No projects yet</h2>
+    <p>Create your first project to start auditing your dissertation.</p>
+    <button type="button" class="button button-primary" data-toggle="new-project-form">Create project</button>
+</div>
+{% endif %}
+
+<script>
+    // Simple toggle for new project form
+    document.querySelectorAll('[data-toggle="new-project-form"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const form = document.getElementById('new-project-form');
+            if (form) {
+                form.style.display = form.style.display === 'none' ? 'block' : 'none';
+            }
+        });
+    });
+</script>
+{% endblock %}

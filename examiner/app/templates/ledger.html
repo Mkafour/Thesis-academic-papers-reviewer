@@ -1,0 +1,109 @@
+<!-- Phase UI-5: Ledger page — extracted ledger items grouped by kind with spine at top -->
+{% extends "base.html" %}
+
+{% block title %}Ledger — {{ document.file_name }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Extracted Ledger</h1>
+        <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ document.file_name }} — Version {{ document.version_no }}</p>
+    </div>
+    <a href="/documents/{{ document.id }}/outline" class="button button-ghost button-sm">← Back to outline</a>
+</div>
+
+<!-- Spine at top -->
+<section class="spine" aria-labelledby="spine-heading">
+    <h2 id="spine-heading">Spine <span class="badge badge-neutral">{{ ledger.spine.token_count }} tokens</span></h2>
+    
+    <div class="spine-grid">
+        <div class="spine-section">
+            <h3>Research Questions</h3>
+            <ol>
+                {% for rq in ledger.spine.research_questions %}
+                <li>{{ rq }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+        <div class="spine-section">
+            <h3>Objectives</h3>
+            <ol>
+                {% for obj in ledger.spine.objectives %}
+                <li>{{ obj }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+        <div class="spine-section">
+            <h3>Design</h3>
+            <p>{{ ledger.spine.design }}</p>
+        </div>
+        <div class="spine-section">
+            <h3>Sampling</h3>
+            <p>{{ ledger.spine.sampling }}</p>
+        </div>
+        <div class="spine-section">
+            <h3>Key Findings</h3>
+            <ol>
+                {% for kf in ledger.spine.key_findings %}
+                <li>{{ kf }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+        <div class="spine-section">
+            <h3>Conclusions</h3>
+            <ol>
+                {% for c in ledger.spine.conclusions %}
+                <li>{{ c }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+        <div class="spine-section">
+            <h3>Recommendations</h3>
+            <ol>
+                {% for r in ledger.spine.recommendations %}
+                <li>{{ r }}</li>
+                {% endfor %}
+            </ol>
+        </div>
+    </div>
+</section>
+
+<!-- Ledger items grouped by kind -->
+<section class="ledger-items" aria-labelledby="ledger-heading">
+    <h2 id="ledger-heading">Ledger Items</h2>
+    
+    {% for kind in ledger.kinds_order %}
+    {% set items = ledger.items_by_kind.get(kind, []) %}
+    {% if items %}
+    <div class="ledger-kind-group">
+        <h3 class="ledger-kind-title">{{ kind|capitalize }}s <span class="badge badge-neutral">{{ items|length }}</span></h3>
+        <div class="ledger-kind-items">
+            {% for item in items %}
+            <article class="ledger-item">
+                <header class="ledger-item-header">
+                    <span class="ledger-item-label">{{ item.label }}</span>
+                    <span class="ledger-item-kind badge badge-neutral">{{ item.kind }}</span>
+                </header>
+                <div class="ledger-item-body">
+                    <p class="ledger-item-text">{{ item.text }}</p>
+                    <div class="ledger-item-meta">
+                        <span class="ledger-item-section">Section {{ item.section_id }}</span>
+                        <span class="ledger-item-normalised">Normalised: {{ item.normalised_value }}</span>
+                        {% if item.canonical_value and item.canonical_value != item.normalised_value %}
+                        <span class="ledger-item-canonical">Canonical: {{ item.canonical_value }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+</section>
+
+<div style="margin-top: var(--space-xl); text-align: center;">
+    <a href="/documents/{{ document.id }}/outline" class="button button-ghost">Back to outline</a>
+    <a href="/documents/{{ document.id }}/analyze" class="button button-primary" style="margin-left: var(--space-sm);">Run audit</a>
+</div>
+{% endblock %}

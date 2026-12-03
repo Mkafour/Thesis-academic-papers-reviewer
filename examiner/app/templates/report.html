@@ -1,0 +1,152 @@
+<!-- Phase UI-4: Report with summary, filters, finding detail, actions -->
+{% extends "base.html" %}
+
+{% block title %}Audit Report — {{ document.file_name }} — Examiner{% endblock %}
+
+{% block content %}
+<div class="report-header">
+    <div>
+        <h1>Audit Report</h1>
+        <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ document.file_name }} — Version {{ document.version_no }}</p>
+    </div>
+    <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">← Back to project</a>
+</div>
+
+<!-- Summary cards -->
+<div class="report-summary">
+    <div class="summary-card high">
+        <div class="summary-number">{{ report.summary.high }}</div>
+        <div class="summary-label">High</div>
+    </div>
+    <div class="summary-card medium">
+        <div class="summary-number">{{ report.summary.medium }}</div>
+        <div class="summary-label">Medium</div>
+    </div>
+    <div class="summary-card low">
+        <div class="summary-number">{{ report.summary.low }}</div>
+        <div class="summary-label">Low</div>
+    </div>
+</div>
+
+{% if report.summary.reasons %}
+<div class="summary-reasons">
+    <strong>Summary:</strong> {{ report.summary.reasons | join(', ') }}
+</div>
+{% endif %}
+
+<!-- Image notes (NEW UI-5) -->
+<div class="report-image-notes">
+    <p><strong>Images not analysed:</strong> {{ document.images_not_analysed or 0 }} image{{ 's' if (document.images_not_analysed or 0) != 1 else '' }} were not analysed.</p>
+    <p class="image-note">Images, charts and embedded objects are not analysed.</p>
+</div>
+
+<!-- Filters -->
+<form method="get" class="report-filters">
+    <div class="filter-group">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+            <option value="">All categories</option>
+            <option value="Objectives" {% if (report.filters or {}).get('category') == "Objectives" %}selected{% endif %}>Objectives</option>
+            <option value="Research Questions" {% if (report.filters or {}).get('category') == "Research Questions" %}selected{% endif %}>Research Questions</option>
+            <option value="Methodology" {% if (report.filters or {}).get('category') == "Methodology" %}selected{% endif %}>Methodology</option>
+            <option value="Analysis" {% if (report.filters or {}).get('category') == "Analysis" %}selected{% endif %}>Analysis</option>
+            <option value="Claims" {% if (report.filters or {}).get('category') == "Claims" %}selected{% endif %}>Claims</option>
+            <option value="Discussion" {% if (report.filters or {}).get('category') == "Discussion" %}selected{% endif %}>Discussion</option>
+            <option value="Theory" {% if (report.filters or {}).get('category') == "Theory" %}selected{% endif %}>Theory</option>
+            <option value="Recommendations" {% if (report.filters or {}).get('category') == "Recommendations" %}selected{% endif %}>Recommendations</option>
+            <option value="Consistency" {% if (report.filters or {}).get('category') == "Consistency" %}selected{% endif %}>Consistency</option>
+            <option value="References" {% if (report.filters or {}).get('category') == "References" %}selected{% endif %}>References</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="severity">Severity</label>
+        <select id="severity" name="severity">
+            <option value="">All severities</option>
+            <option value="high" {% if (report.filters or {}).get('severity') == "high" %}selected{% endif %}>High</option>
+            <option value="medium" {% if (report.filters or {}).get('severity') == "medium" %}selected{% endif %}>Medium</option>
+            <option value="low" {% if (report.filters or {}).get('severity') == "low" %}selected{% endif %}>Low</option>
+        </select>
+    </div>
+    <div class="filter-group">
+        <label for="status">Status</label>
+        <select id="status" name="status">
+            <option value="">All statuses</option>
+            <option value="open" {% if (report.filters or {}).get('status') == "open" %}selected{% endif %}>Open</option>
+            <option value="acknowledged" {% if (report.filters or {}).get('status') == "acknowledged" %}selected{% endif %}>Acknowledged</option>
+            <option value="disputed" {% if (report.filters or {}).get('status') == "disputed" %}selected{% endif %}>Disputed</option>
+            <option value="dismissed" {% if (report.filters or {}).get('status') == "dismissed" %}selected{% endif %}>Dismissed</option>
+        </select>
+    </div>
+    <button type="submit" class="button button-primary">Apply filters</button>
+    <a href="/documents/{{ document.id }}/report" class="button button-ghost">Clear</a>
+</form>
+
+<!-- Findings list -->
+<div class="findings-list">
+    {% if report.findings %}
+        {% for finding in report.findings %}
+        <article class="finding-card {{ finding.severity }}">
+            <header class="finding-header">
+                <div class="finding-meta">
+                    {{ badge(finding.category) }}
+                    {{ severity_badge(finding.severity) }}
+                    <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
+                </div>
+            </header>
+            <div class="finding-body">
+                <p class="finding-explanation">{{ finding.explanation }}</p>
+                {% if finding.evidence %}
+                <details class="finding-evidence">
+                    <summary>Evidence ({{ finding.evidence|length }} passage{{ 's' if finding.evidence|length != 1 else '' }})</summary>
+                    <ol>
+                        {% for ev in finding.evidence %}
+                        <li>
+                            <cite>Section {{ ev.section_id }}</cite>
+                            <blockquote>{{ ev.quote }}</blockquote>
+                        </li>
+                        {% endfor %}
+                    </ol>
+                </details>
+                {% endif %}
+                <div class="finding-question">
+                    <strong>Examiner's question:</strong> {{ finding.examiner_question }}
+                </div>
+            </div>
+            <footer class="finding-actions">
+                <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="status" value="acknowledged">
+                    <input type="hidden" name="note" value="">
+                    <button type="submit" class="button button-ghost button-sm">Acknowledge</button>
+                </form>
+                <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="status" value="disputed">
+                    <input type="hidden" name="note" value="">
+                    <button type="submit" class="button button-ghost button-sm">Dispute</button>
+                </form>
+                <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="status" value="dismissed">
+                    <input type="hidden" name="note" value="">
+                    <button type="submit" class="button button-ghost button-sm">Dismiss</button>
+                </form>
+            </footer>
+        </article>
+        {% endfor %}
+    {% else %}
+        <div class="compare-empty">
+            <p>No findings match the current filters.</p>
+        </div>
+    {% endif %}
+</div>
+
+<div class="report-note">
+    <strong>Note:</strong> This is feedback, not a grade or a verdict. You remain the author of your dissertation.
+</div>
+
+<!-- Link to Ledger page -->
+<div style="margin-top: var(--space-xl); text-align: center;">
+    <a href="/documents/{{ document.id }}/ledger" class="button button-ghost">View ledger</a>
+</div>
+{% endblock %}
