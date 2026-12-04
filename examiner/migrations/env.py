@@ -15,14 +15,8 @@ from alembic import context
 
 # Add the project root to sys.path so 'app' can be imported
 # migrations/env.py -> parents[1] = examiner/ (project root where app/ exists)
-# Use the same approach as test_db.py which works
 project_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(project_root))
-
-# Debug: print path to verify
-print(f"Alembic project_root: {project_root}")
-print(f"App exists: {(project_root / 'app').exists()}")
-print(f"sys.path[0]: {sys.path[0]}")
 
 from app.db import Base, engine
 from app.models import *  # noqa: F403,F401 - import all models for metadata
@@ -32,9 +26,14 @@ from app.models import *  # noqa: F403,F401 - import all models for metadata
 config = context.config
 
 # Interpret the config file for Python logging.
-# This line sets up loggers basically.
+# Only configure logging if the config file has a [loggers] section.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    try:
+        fileConfig(config.config_file_name)
+    except KeyError:
+        # Config file exists but has no logging sections (e.g., no [formatters])
+        # This is fine for development - alembic will use default logging.
+        pass
 
 # Set the target metadata for autogenerate support
 target_metadata = Base.metadata
