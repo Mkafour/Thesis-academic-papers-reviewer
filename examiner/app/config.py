@@ -1,11 +1,21 @@
-# Phase UI-1: Pydantic settings from environment / .env
-from __future__ import annotations
+"""
+Application configuration using Pydantic Settings.
 
+All settings are loaded from environment variables (or .env file).
+No real secrets have defaults - they must be provided via environment.
+See .env.example for all required variables.
+"""
+
+from functools import lru_cache
+from typing import Optional, List
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
 
 
 class Settings(BaseSettings):
+    """Application settings with validation."""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -13,48 +23,110 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # App
-    env: str = Field(default="development", validation_alias="ENV")
-    secret_key: str = Field(validation_alias="SECRET_KEY")
+    # Environment
+    ENV: str = Field(default="development", description="Environment: development, staging, production")
 
-    # Database (used from B1)
-    database_url: str = Field(default="sqlite:///data/examiner.db", validation_alias="DATABASE_URL")
+    # Security
+    SECRET_KEY: str = Field(..., description="Secret key for signing session cookies (min 32 chars)")
 
-    # Storage (used from B2)
-    storage_dir: str = Field(default="./storage", validation_alias="STORAGE_DIR")
+    # Database
+    DATABASE_URL: str = Field(
+        default="sqlite:///./examiner.db",
+        description="SQLAlchemy database URL (SQLite for MVP)"
+    )
 
-    # Upload limits (used from B2)
-    max_upload_mb: int = Field(default=20, validation_alias="MAX_UPLOAD_MB")
-    max_extracted_mb: int = Field(default=200, validation_alias="MAX_EXTRACTED_MB")
-    max_words: int = Field(default=120000, validation_alias="MAX_WORDS")
+    # File storage
+    STORAGE_DIR: str = Field(default="./storage", description="Private file storage directory (outside public path)")
+    MAX_FILE_SIZE_MB: int = Field(default=20, description="Max upload size in MB")
+    MAX_EXTRACTED_SIZE_MB: int = Field(default=200, description="Max extracted DOCX size in MB (zip bomb protection)")
+    MAX_WORD_COUNT: int = Field(default=120000, description="Max word count for dissertation")
+    MIN_TEXT_CHARS: int = Field(default=1000, description="Minimum extracted text characters to proceed")
 
-    # LLM tiers (used from B3)
-    llm_tier_small_model: str = Field(default="", validation_alias="LLM_TIER_SMALL_MODEL")
-    llm_tier_mid_model: str = Field(default="", validation_alias="LLM_TIER_MID_MODEL")
-    llm_tier_large_model: str = Field(default="", validation_alias="LLM_TIER_LARGE_MODEL")
-    llm_kill_switch: bool = Field(default=False, validation_alias="LLM_KILL_SWITCH")
+    # Parsing
+    PARSE_TIMEOUT_SECONDS: int = Field(default=120, description="Timeout for DOCX parsing")
 
-    # Quotas (used from B1)
-    daily_audit_quota: int = Field(default=5, validation_alias="DAILY_AUDIT_QUOTA")
-    daily_spend_cap_usd: float = Field(default=10.0, validation_alias="DAILY_SPEND_CAP_USD")
+    # Rate limiting
+    RATE_LIMIT_PER_MINUTE_USER: int = Field(default=60, description="Per-user requests per minute")
+    RATE_LIMIT_PER_MINUTE_IP: int = Field(default=120, description="Per-IP requests per minute")
 
-    # Retention (used from B6)
-    retention_days: int = Field(default=365, validation_alias="RETENTION_DAYS")
+    # Quotas
+    DAILY_AUDIT_QUOTA: int = Field(default=5, description="Max audits per user per day")
+    DAILY_SPEND_CAP_USD: float = Field(default=0.0, description="Daily spend cap in USD (0 = unlimited)")
 
-    # Google OAuth (used from B6)
-    google_client_id: str = Field(default="", validation_alias="GOOGLE_CLIENT_ID")
-    google_client_secret: str = Field(default="", validation_alias="GOOGLE_CLIENT_SECRET")
-    allowed_email_domains: str = Field(default="", validation_alias="ALLOWED_EMAIL_DOMAINS")
+    # Job queue
+    JOB_TOKEN_BUDGET: int = Field(default=50000, description="Max tokens per audit job")
+    JOB_MAX_ATTEMPTS: int = Field(default=3, description="Max retry attempts for a job")
+    MAX_QUEUE_LENGTH: int = Field(default=10, description="Max queued jobs system-wide")
+    MAX_ACTIVE_JOBS_PER_USER: int = Field(default=1, description="Max concurrent running jobs per user")
+    STALE_JOB_SECONDS: int = Field(default=300, description="Seconds before a running job is considered stale")
+
+    # LLM
+    GLOBAL_LLM_KILL_SWITCH: bool = Field(default=False, description="Disable all LLM calls globally")
+    SIMILARITY_SKIP_THRESHOLD: float = Field(default=0.98, description="Similarity threshold to skip re-extraction (0-1)")
+    RETENTION_DAYS: int = Field(default=90, description="Days before project data is eligible for deletion")
+
+    # LLM Provider
+    LLM_PROVIDER: str = Field(default="mock", description="LLM provider: mock, ollama")
+    OLLAMA_BASE_URL: str = Field(default="http://127.0.0.1:11434", description="Ollama API base URL")
+    OLLAMA_NUM_CTX: int = Field(default=8192, description="Ollama context window size")
+    OLLAMA_KEEP_ALIVE: str = Field(default="5m", description="Ollama model keep-alive duration")
+    LLM_TIMEOUT_SECONDS: int = Field(default=600, description="LLM request timeout in seconds")
+    MAX_LLM_INPUT_TOKENS: int = Field(default=4000, description="Max input tokens per LLM call")
+    MAX_LLM_OUTPUT_TOKENS: int = Field(default=2000, description="Max output tokens per LLM call")
+    SPINE_MAX_TOKENS: int = Field(default=2000, description="Max tokens for spine summary")
+    ALLOW_REMOTE_LLM: bool = Field(default=False, description="Allow non-loopback Ollama URLs")
+
+    # Model names (all may point to same model initially)
+    LLM_TIER_SMALL_MODEL: str = Field(default="qwen2.5:7b", description="Small tier model name")
+    LLM_TIER_MID_MODEL: str = Field(default="qwen2.5:7b", description="Mid tier model name")
+    LLM_TIER_LARGE_MODEL: str = Field(default="qwen2.5:7b", description="Large tier model name")
+
+    # Auth (B6)
+    ALLOWED_EMAILS: List[str] = Field(default=[], description="Allowed email addresses for invite-only access")
+
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def validate_secret_key(cls, v: str) -> str:
+        if len(v) < 32:
+            raise ValueError("SECRET_KEY must be at least 32 characters")
+        return v
+
+    @field_validator("ENV")
+    @classmethod
+    def validate_env(cls, v: str) -> str:
+        allowed = {"development", "staging", "production"}
+        if v not in allowed:
+            raise ValueError(f"ENV must be one of {allowed}")
+        return v
+
+    @field_validator("LLM_PROVIDER")
+    @classmethod
+    def validate_llm_provider(cls, v: str) -> str:
+        allowed = {"mock", "ollama"}
+        if v not in allowed:
+            raise ValueError(f"LLM_PROVIDER must be one of {allowed}")
+        return v
+
+    @field_validator("SIMILARITY_SKIP_THRESHOLD")
+    @classmethod
+    def validate_similarity(cls, v: float) -> float:
+        if not 0.0 <= v <= 1.0:
+            raise ValueError("SIMILARITY_SKIP_THRESHOLD must be between 0.0 and 1.0")
+        return v
 
     @property
     def is_development(self) -> bool:
-        return self.env == "development"
+        return self.ENV == "development"
 
     @property
-    def allowed_email_domains_list(self) -> list[str]:
-        if not self.allowed_email_domains:
-            return []
-        return [d.strip().lower() for d in self.allowed_email_domains.split(",") if d.strip()]
+    def is_production(self) -> bool:
+        return self.ENV == "production"
 
 
-settings = Settings()
+@lru_cache
+def get_settings() -> Settings:
+    """Cached settings instance for dependency injection."""
+    return Settings()
+
+
+settings = get_settings()
