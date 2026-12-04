@@ -7,7 +7,7 @@ Handles job claiming, heartbeat updates, and stale job detection.
 from typing import List, Optional
 from datetime import datetime, timedelta
 from sqlalchemy import select, func, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models import Job, JobStatus, JobType, Document
 from app.repositories.base import BaseRepository
