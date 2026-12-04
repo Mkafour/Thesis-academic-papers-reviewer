@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}Ledger — {{ ledger.document_id[:8] }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  <!-- Demo banner -->
+  {% if demo_banner %}
+  <div class="demo-banner" role="status">
+    <svg class="icon" aria-hidden="true"><use href="#icon-flask"></use></svg>
+    <span>Demo mode — ledger data is fictional and not persisted</span>
+  </div>
+  {% endif %}
+
+  <!-- Back link -->
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/projects">Projects</a>
+    <span aria-hidden="true">/</span>
+    <a href="/projects/{{ ledger.document_id.split('-')[0] if '-' in ledger.document_id else 'project' }}">Project</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Ledger</span>
+  </nav>
+
+  <header class="page-header">
+    <h1>Extracted Ledger</h1>
+    <p class="page-description">
+      The ledger contains all structured claims extracted from your dissertation.
+      Each item is linked to its source section. The <strong>spine</strong> below
+      is a compact summary used as shared context for cross-checking.
+    </p>
+  </header>
+
+  <!-- Spine -->
+  <section class="card spine-card" aria-labelledby="spine-heading">
+    <h2 id="spine-heading" class="card-title">
+      <svg class="icon" aria-hidden="true"><use href="#icon-spine"></use></svg>
+      Spine Summary
+    </h2>
+    <div class="spine-grid">
+      {% if ledger.spine.objectives %}
+      <div class="spine-section">
+        <h3>Objectives</h3>
+        <ul>
+          {% for obj in ledger.spine.objectives %}
+          <li>{{ obj }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.research_questions %}
+      <div class="spine-section">
+        <h3>Research Questions</h3>
+        <ul>
+          {% for rq in ledger.spine.research_questions %}
+          <li>{{ rq }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.hypotheses %}
+      <div class="spine-section">
+        <h3>Hypotheses</h3>
+        <ul>
+          {% for h in ledger.spine.hypotheses %}
+          <li>{{ h }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.design %}
+      <div class="spine-section">
+        <h3>Research Design</h3>
+        <p>{{ ledger.spine.design }}</p>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.sampling %}
+      <div class="spine-section">
+        <h3>Sampling Strategy</h3>
+        <p>{{ ledger.spine.sampling }}</p>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.sample_size %}
+      <div class="spine-section">
+        <h3>Sample Size</h3>
+        <p>{{ ledger.spine.sample_size }}</p>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.analysis_method %}
+      <div class="spine-section">
+        <h3>Analysis Method</h3>
+        <p>{{ ledger.spine.analysis_method }}</p>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.key_findings %}
+      <div class="spine-section">
+        <h3>Key Findings</h3>
+        <ul>
+          {% for f in ledger.spine.key_findings %}
+          <li>{{ f }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.key_claims %}
+      <div class="spine-section">
+        <h3>Key Claims</h3>
+        <ul>
+          {% for c in ledger.spine.key_claims %}
+          <li>{{ c }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.recommendations %}
+      <div class="spine-section">
+        <h3>Recommendations</h3>
+        <ul>
+          {% for r in ledger.spine.recommendations %}
+          <li>{{ r }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.theories %}
+      <div class="spine-section">
+        <h3>Theories / Frameworks</h3>
+        <ul>
+          {% for t in ledger.spine.theories %}
+          <li>{{ t }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if ledger.spine.limitations %}
+      <div class="spine-section">
+        <h3>Limitations</h3>
+        <ul>
+          {% for l in ledger.spine.limitations %}
+          <li>{{ l }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Ledger items by kind -->
+  <section aria-labelledby="ledger-heading">
+    <h2 id="ledger-heading" class="section-title">Ledger Items by Kind</h2>
+
+    {% set kind_order = [
+      'objective', 'research_question', 'hypothesis', 'design',
+      'sampling', 'sample_size', 'instrument', 'analysis_method',
+      'finding', 'claim', 'recommendation', 'theory', 'limitation'
+    ] %}
+
+    {% for kind in kind_order %}
+      {% if kind in ledger.items_by_kind %}
+      <div class="card ledger-kind-card" aria-labelledby="kind-{{ kind }}">
+        <header class="card-header">
+          <h3 id="kind-{{ kind }}" class="card-title">
+            {{ kind.replace('_', ' ').title() }}
+            <span class="badge badge-count">{{ ledger.items_by_kind[kind]|length }}</span>
+          </h3>
+        </header>
+        <div class="card-body">
+          <dl class="ledger-list">
+            {% for item in ledger.items_by_kind[kind] %}
+            <div class="ledger-item">
+              <dt class="ledger-label">
+                <strong>{{ item.label }}</strong>
+                <span class="ledger-source" data-section-id="{{ item.section_id }}">
+                  § Source section
+                </span>
+              </dt>
+              <dd class="ledger-value">{{ item.normalised_value }}</dd>
+              <dd class="ledger-meta">
+                <small>Extractor: {{ item.extractor_version }}</small>
+              </dd>
+            </div>
+            {% endfor %}
+          </dl>
+        </div>
+      </div>
+      {% endif %}
+    {% endfor %}
+
+    {% if not ledger.items_by_kind %}
+    <div class="card empty-state">
+      <p>No ledger items extracted yet. Run an audit to populate the ledger.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .spine-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--space-4);
+  }
+
+  .spine-section h3 {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: var(--space-2);
+  }
+
+  .spine-section ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .spine-section li {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--text-sm);
+  }
+
+  .spine-section li:last-child {
+    border-bottom: none;
+  }
+
+  .spine-section p {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    margin: 0;
+  }
+
+  .ledger-kind-card {
+    margin-bottom: var(--space-4);
+  }
+
+  .ledger-list {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .ledger-item {
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  .ledger-label {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  .ledger-source {
+    font-weight: 400;
+    color: var(--color-text-muted);
+    cursor: help;
+  }
+
+  .ledger-value {
+    margin: 0 0 var(--space-2) 0;
+    color: var(--color-text);
+    line-height: 1.6;
+  }
+
+  .ledger-meta {
+    margin: 0;
+  }
+
+  .badge-count {
+    font-size: var(--text-xs);
+    padding: 0.125rem 0.5rem;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: var(--space-8);
+    color: var(--color-text-muted);
+  }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Add click handlers for section source links (future: navigate to outline)
+  document.querySelectorAll('.ledger-source').forEach(el => {
+    el.addEventListener('click', () => {
+      const sectionId = el.dataset.sectionId;
+      if (sectionId) {
+        // TODO: Navigate to outline with section highlighted
+        console.log('Navigate to section:', sectionId);
+      }
+    });
+  });
+</script>
+{% endblock %}

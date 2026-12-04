@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Outline — {{ outline.document_title }}{% endblock %}
+
+{% block content %}
+<div class="container">
+  {% if demo_banner %}
+  {{ demo_banner(active=demo_banner, user_id=user.id) }}
+  {% endif %}
+
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/projects">Projects</a>
+    <span aria-hidden="true">/</span>
+    <a href="/projects/{{ outline.document_id.split('-')[0] if '-' in outline.document_id else 'project' }}">Project</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Outline</span>
+  </nav>
+
+  <header class="page-header">
+    <div class="header-main">
+      <h1>{{ outline.document_title }}</h1>
+      <p class="page-description">Review and correct the detected chapter/section structure.</p>
+    </div>
+    <div class="header-actions">
+      <a href="/documents/{{ outline.document_id }}/ledger" class="btn btn-secondary">
+        <svg class="icon" aria-hidden="true"><use href="#icon-spine"></use></svg>
+        View Ledger
+      </a>
+      <form method="post" action="/documents/{{ outline.document_id }}/analyze" class="analyze-form">
+        {{ csrf_input() }}
+        <input type="hidden" name="prompt_version" value="v1">
+        <button type="submit" class="btn btn-primary" id="run-audit-btn">
+          <svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg>
+          Run Audit
+        </button>
+      </form>
+    </div>
+  </header>
+
+  {% if flash %}
+  <div class="flash flash-success" role="alert">
+    <svg class="icon" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
+    <span>{{ flash }}</span>
+  </div>
+  {% endif %}
+
+  <form method="post" action="/documents/{{ outline.document_id }}/outline" class="outline-form">
+    {{ csrf_input() }}
+
+    <div class="outline-tree" role="tree" aria-label="Document outline">
+      {% for section in outline.sections %}
+      <div class="outline-item depth-{{ section.kind.split('-')|length if '-' in section.kind else 1 }}" role="treeitem" aria-level="{{ section.kind.split('-')|length if '-' in section.kind else 1 }}">
+        <div class="outline-item-header">
+          <span class="outline-stable-key">{{ section.stable_key }}</span>
+          <input type="text" name="section_{{ section.id }}_title" value="{{ section.title }}" class="outline-title-input" aria-label="Section title">
+          {% if section.page_start or section.page_end %}
+          <span class="outline-pages">
+            pp. {{ section.page_start or '?' }}–{{ section.page_end or '?' }}
+          </span>
+          {% endif %}
+        </div>
+        {% if not section.has_text %}
+        <span class="outline-empty">(no text extracted)</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-secondary">Save Corrections</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  .header-actions {
+    display: flex;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    margin-top: var(--space-4);
+  }
+
+  .outline-tree {
+    margin-top: var(--space-6);
+  }
+
+  .outline-item {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    margin-bottom: var(--space-2);
+    background: var(--color-surface);
+  }
+
+  .outline-item.depth-2 {
+    margin-left: var(--space-6);
+    border-left: 3px solid var(--color-primary);
+  }
+
+  .outline-item.depth-3 {
+    margin-left: var(--space-10);
+    border-left: 3px solid var(--color-secondary);
+  }
+
+  .outline-item-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+  }
+
+  .outline-stable-key {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--color-text-muted);
+    background: var(--color-background);
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    min-width: 5ch;
+    text-align: center;
+  }
+
+  .outline-title-input {
+    flex: 1;
+    min-width: 200px;
+    border: 1px solid transparent;
+    background: transparent;
+    font-size: var(--text-base);
+    font-weight: 500;
+    color: var(--color-text);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+  }
+
+  .outline-title-input:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    background: var(--color-background);
+  }
+
+  .outline-pages {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+  }
+
+  .outline-empty {
+    display: block;
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-style: italic;
+  }
+
+  .form-actions {
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+</style>
+{% endblock %}
+{% endblock %}
