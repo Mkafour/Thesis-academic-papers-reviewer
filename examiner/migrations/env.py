@@ -14,7 +14,9 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 
 # Add the project root to sys.path so 'app' can be imported
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+# migrations/env.py -> parents[1] = examiner/ (project root)
+project_root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(project_root))
 
 from app.db import Base, engine
 from app.models import *  # noqa: F403,F401 - import all models for metadata
