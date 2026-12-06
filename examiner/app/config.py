@@ -60,14 +60,23 @@ class Settings(BaseSettings):
     MAX_ACTIVE_JOBS_PER_USER: int = Field(default=1, description="Max concurrent running jobs per user")
     STALE_JOB_SECONDS: int = Field(default=300, description="Seconds before a running job is considered stale")
 
+    # Job worker settings
+    JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, description="Worker poll interval in seconds")
+    MAX_CONCURRENT_JOBS: int = Field(default=1, description="Max concurrent jobs per worker")
+
     # LLM
     GLOBAL_LLM_KILL_SWITCH: bool = Field(default=False, description="Disable all LLM calls globally")
     SIMILARITY_SKIP_THRESHOLD: float = Field(default=0.98, description="Similarity threshold to skip re-extraction (0-1)")
     RETENTION_DAYS: int = Field(default=90, description="Days before project data is eligible for deletion")
 
     # LLM Provider
-    LLM_PROVIDER: str = Field(default="mock", description="LLM provider: mock, ollama")
-    OLLAMA_BASE_URL: str = Field(default="http://127.0.0.1:11434", description="Ollama API base URL")
+    LLM_PROVIDER: str = Field(default="openai", description="LLM provider: openai, anthropic, ollama")
+    LLM_SMALL_MODEL: str = Field(default="gpt-4o-mini", description="Small tier model name")
+    LLM_MID_MODEL: str = Field(default="gpt-4o", description="Mid tier model name")
+    LLM_LARGE_MODEL: str = Field(default="gpt-4o", description="Large tier model name")
+    OPENAI_API_KEY: Optional[str] = Field(default=None, description="OpenAI API key")
+    ANTHROPIC_API_KEY: Optional[str] = Field(default=None, description="Anthropic API key")
+    OLLAMA_BASE_URL: str = Field(default="http://localhost:11434", description="Ollama API base URL")
     OLLAMA_NUM_CTX: int = Field(default=8192, description="Ollama context window size")
     OLLAMA_KEEP_ALIVE: str = Field(default="5m", description="Ollama model keep-alive duration")
     LLM_TIMEOUT_SECONDS: int = Field(default=600, description="LLM request timeout in seconds")
@@ -76,10 +85,8 @@ class Settings(BaseSettings):
     SPINE_MAX_TOKENS: int = Field(default=2000, description="Max tokens for spine summary")
     ALLOW_REMOTE_LLM: bool = Field(default=False, description="Allow non-loopback Ollama URLs")
 
-    # Model names (all may point to same model initially)
-    LLM_TIER_SMALL_MODEL: str = Field(default="qwen2.5:7b", description="Small tier model name")
-    LLM_TIER_MID_MODEL: str = Field(default="qwen2.5:7b", description="Mid tier model name")
-    LLM_TIER_LARGE_MODEL: str = Field(default="qwen2.5:7b", description="Large tier model name")
+    # Document storage
+    DOCUMENT_STORAGE: str = Field(default="/tmp/examiner_documents", description="Document storage directory")
 
     # Auth (B6)
     ALLOWED_EMAILS: List[str] = Field(default=[], description="Allowed email addresses for invite-only access")
@@ -102,7 +109,7 @@ class Settings(BaseSettings):
     @field_validator("LLM_PROVIDER")
     @classmethod
     def validate_llm_provider(cls, v: str) -> str:
-        allowed = {"mock", "ollama"}
+        allowed = {"openai", "anthropic", "ollama"}
         if v not in allowed:
             raise ValueError(f"LLM_PROVIDER must be one of {allowed}")
         return v
