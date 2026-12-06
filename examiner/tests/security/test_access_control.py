@@ -9,7 +9,10 @@ from app.main import app
 from app.security import create_session
 from app.services.factory import ServiceFactory
 
-ALICE, BOB = 1, 2
+# Demo user UUIDs (matching DEMO_USERS in demo_data.py)
+ALICE = "11111111-1111-1111-1111-111111111111"
+BOB = "22222222-2222-2222-2222-222222222222"
+
 PATHS = [
     "/projects/{p}",
     "/projects/{p}/compare?from_version=1&to_version=2",

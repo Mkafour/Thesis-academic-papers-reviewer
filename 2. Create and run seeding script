@@ -1,0 +1,2 @@
+# Create the seeding file (I'll provide it next)
+python -m app.seed_demo_users
