@@ -18,34 +18,38 @@ from app.schemas import (
 # ──────────────────────────────────────────────────────────────────────
 @dataclass
 class DemoUserState:
-    user_id: int
-    projects: Dict[int, ProjectView] = field(default_factory=dict)
-    documents: Dict[int, DocumentView] = field(default_factory=dict)
-    sections: Dict[int, List[SectionView]] = field(default_factory=dict)
-    jobs: Dict[int, JobStatusView] = field(default_factory=dict)
-    findings: Dict[int, List[FindingView]] = field(default_factory=dict)
-    finding_status: Dict[int, str] = field(default_factory=dict)  # finding_id -> status
-    finding_notes: Dict[int, str] = field(default_factory=dict)
-    ledger_items: Dict[int, List[LedgerItemView]] = field(default_factory=dict)  # document_id -> items
-    next_project_id: int = 1
-    next_document_id: int = 1
-    next_section_id: int = 1
-    next_job_id: int = 1
-    next_finding_id: int = 1
-    next_ledger_id: int = 1
+    user_id: str
+    projects: Dict[str, ProjectView] = field(default_factory=dict)
+    documents: Dict[str, DocumentView] = field(default_factory=dict)
+    sections: Dict[str, List[SectionView]] = field(default_factory=dict)
+    jobs: Dict[str, JobStatusView] = field(default_factory=dict)
+    findings: Dict[str, List[FindingView]] = field(default_factory=dict)
+    finding_status: Dict[str, str] = field(default_factory=dict)  # finding_id -> status
+    finding_notes: Dict[str, str] = field(default_factory=dict)
+    ledger_items: Dict[str, List[LedgerItemView]] = field(default_factory=dict)  # document_id -> items
 
 
-# Global demo state keyed by user_id
-_DEMO_STATES: Dict[int, DemoUserState] = {}
+# Global demo state keyed by user_id (UUID string)
+_DEMO_STATES: Dict[str, DemoUserState] = {}
 
-# Two fake users for dev login
+# Two fake users for dev login — now with UUID IDs
 DEMO_USERS = {
-    1: UserView(id=1, email="alice@example.com", display_name="Alice Researcher"),
-    2: UserView(id=2, email="bob@example.com", display_name="Bob Scholar"),
+    "11111111-1111-1111-1111-111111111111": UserView(
+        id="11111111-1111-1111-1111-111111111111",
+        email="alice@example.com",
+        display_name="Alice Researcher",
+        is_demo=True
+    ),
+    "22222222-2222-2222-2222-222222222222": UserView(
+        id="22222222-2222-2222-2222-222222222222",
+        email="bob@example.com",
+        display_name="Bob Scholar",
+        is_demo=True
+    ),
 }
 
 
-def get_state(user_id: int) -> DemoUserState:
+def get_state(user_id: str) -> DemoUserState:
     """Get or create demo state for a user."""
     if user_id not in _DEMO_STATES:
         _DEMO_STATES[user_id] = DemoUserState(user_id=user_id)
@@ -55,65 +59,81 @@ def get_state(user_id: int) -> DemoUserState:
 
 def _seed_demo_data(state: DemoUserState) -> None:
     """Populate with one fictional Business/Management MSc dissertation."""
+    # Generate UUIDs for all entities
+    project_id = str(uuid.uuid4())
+    document_id = str(uuid.uuid4())
+    job_id = str(uuid.uuid4())
+    
+    # Section IDs
+    section_ids = [str(uuid.uuid4()) for _ in range(25)]
+    
+    # Finding IDs
+    finding_ids = [str(uuid.uuid4()) for _ in range(12)]
+    
+    # Ledger item IDs
+    ledger_ids = [str(uuid.uuid4()) for _ in range(17)]
+
     # Project
     project = ProjectView(
-        id=state.next_project_id,
+        id=project_id,
         title="Digital Transformation in UK SMEs: A Mixed-Methods Study",
         level="MSc",
         discipline="Business/Management",
-        created_at=datetime(2024, 1, 15, 10, 30),
         document_count=1,
+        latest_version=1,
+        latest_status="ready",
+        created_at=datetime(2024, 1, 15, 10, 30),
+        updated_at=datetime(2024, 1, 20, 14, 15),
     )
     state.projects[project.id] = project
-    state.next_project_id += 1
 
     # Document (version 1)
     document = DocumentView(
-        id=state.next_document_id,
+        id=document_id,
         project_id=project.id,
         version_no=1,
         status="ready",
+        images_not_analysed=8,
+        equations_not_analysed=3,
+        text_char_count=85000,
         created_at=datetime(2024, 1, 20, 14, 0),
-        file_name="dissertation_v1.docx",
+        completed_at=datetime(2024, 1, 20, 14, 15),
     )
     state.documents[document.id] = document
-    state.next_document_id += 1
 
     # Sections (outline)
     sections = [
-        SectionView(id=state.next_section_id, document_id=document.id, parent_id=None, kind="chapter", title="1. Introduction", order=1, stable_key="ch1", page_start=1, page_end=5),
-        SectionView(id=state.next_section_id+1, document_id=document.id, parent_id=state.next_section_id, kind="section", title="1.1 Background", order=1, stable_key="ch1_s1", page_start=1, page_end=2),
-        SectionView(id=state.next_section_id+2, document_id=document.id, parent_id=state.next_section_id, kind="section", title="1.2 Research Objectives", order=2, stable_key="ch1_s2", page_start=2, page_end=3),
-        SectionView(id=state.next_section_id+3, document_id=document.id, parent_id=state.next_section_id, kind="section", title="1.3 Research Questions", order=3, stable_key="ch1_s3", page_start=3, page_end=4),
-        SectionView(id=state.next_section_id+4, document_id=document.id, parent_id=None, kind="chapter", title="2. Literature Review", order=2, stable_key="ch2", page_start=6, page_end=25),
-        SectionView(id=state.next_section_id+5, document_id=document.id, parent_id=state.next_section_id+4, kind="section", title="2.1 Digital Transformation Frameworks", order=1, stable_key="ch2_s1", page_start=6, page_end=12),
-        SectionView(id=state.next_section_id+6, document_id=document.id, parent_id=state.next_section_id+4, kind="section", title="2.2 SME Context", order=2, stable_key="ch2_s2", page_start=12, page_end=18),
-        SectionView(id=state.next_section_id+7, document_id=document.id, parent_id=state.next_section_id+4, kind="section", title="2.3 Theoretical Lens", order=3, stable_key="ch2_s3", page_start=18, page_end=25),
-        SectionView(id=state.next_section_id+8, document_id=document.id, parent_id=None, kind="chapter", title="3. Methodology", order=3, stable_key="ch3", page_start=26, page_end=40),
-        SectionView(id=state.next_section_id+9, document_id=document.id, parent_id=state.next_section_id+8, kind="section", title="3.1 Research Design", order=1, stable_key="ch3_s1", page_start=26, page_end=30),
-        SectionView(id=state.next_section_id+10, document_id=document.id, parent_id=state.next_section_id+8, kind="section", title="3.2 Sampling Strategy", order=2, stable_key="ch3_s2", page_start=30, page_end=34),
-        SectionView(id=state.next_section_id+11, document_id=document.id, parent_id=state.next_section_id+8, kind="section", title="3.3 Data Collection", order=3, stable_key="ch3_s3", page_start=34, page_end=37),
-        SectionView(id=state.next_section_id+12, document_id=document.id, parent_id=state.next_section_id+8, kind="section", title="3.4 Analysis Methods", order=4, stable_key="ch3_s4", page_start=37, page_end=40),
-        SectionView(id=state.next_section_id+13, document_id=document.id, parent_id=None, kind="chapter", title="4. Findings", order=4, stable_key="ch4", page_start=41, page_end=65),
-        SectionView(id=state.next_section_id+14, document_id=document.id, parent_id=state.next_section_id+13, kind="section", title="4.1 Quantitative Results", order=1, stable_key="ch4_s1", page_start=41, page_end=50),
-        SectionView(id=state.next_section_id+15, document_id=document.id, parent_id=state.next_section_id+13, kind="section", title="4.2 Qualitative Insights", order=2, stable_key="ch4_s2", page_start=50, page_end=58),
-        SectionView(id=state.next_section_id+16, document_id=document.id, parent_id=state.next_section_id+13, kind="section", title="4.3 Integration", order=3, stable_key="ch4_s3", page_start=58, page_end=65),
-        SectionView(id=state.next_section_id+17, document_id=document.id, parent_id=None, kind="chapter", title="5. Discussion", order=5, stable_key="ch5", page_start=66, page_end=80),
-        SectionView(id=state.next_section_id+18, document_id=document.id, parent_id=state.next_section_id+17, kind="section", title="5.1 Objective Achievement", order=1, stable_key="ch5_s1", page_start=66, page_end=70),
-        SectionView(id=state.next_section_id+19, document_id=document.id, parent_id=state.next_section_id+17, kind="section", title="5.2 Theoretical Contributions", order=2, stable_key="ch5_s2", page_start=70, page_end=75),
-        SectionView(id=state.next_section_id+20, document_id=document.id, parent_id=state.next_section_id+17, kind="section", title="5.3 Practical Implications", order=3, stable_key="ch5_s3", page_start=75, page_end=80),
-        SectionView(id=state.next_section_id+21, document_id=document.id, parent_id=None, kind="chapter", title="6. Conclusion", order=6, stable_key="ch6", page_start=81, page_end=88),
-        SectionView(id=state.next_section_id+22, document_id=document.id, parent_id=state.next_section_id+21, kind="section", title="6.1 Summary", order=1, stable_key="ch6_s1", page_start=81, page_end=84),
-        SectionView(id=state.next_section_id+23, document_id=document.id, parent_id=state.next_section_id+21, kind="section", title="6.2 Limitations", order=2, stable_key="ch6_s2", page_start=84, page_end=86),
-        SectionView(id=state.next_section_id+24, document_id=document.id, parent_id=state.next_section_id+21, kind="section", title="6.3 Recommendations", order=3, stable_key="ch6_s3", page_start=86, page_end=88),
+        SectionView(id=section_ids[0], document_id=document.id, parent_id=None, kind="chapter", title="1. Introduction", order=1, stable_key="ch1", page_start=1, page_end=5, has_text=True),
+        SectionView(id=section_ids[1], document_id=document.id, parent_id=section_ids[0], kind="section", title="1.1 Background", order=1, stable_key="ch1_s1", page_start=1, page_end=2, has_text=True),
+        SectionView(id=section_ids[2], document_id=document.id, parent_id=section_ids[0], kind="section", title="1.2 Research Objectives", order=2, stable_key="ch1_s2", page_start=2, page_end=3, has_text=True),
+        SectionView(id=section_ids[3], document_id=document.id, parent_id=section_ids[0], kind="section", title="1.3 Research Questions", order=3, stable_key="ch1_s3", page_start=3, page_end=4, has_text=True),
+        SectionView(id=section_ids[4], document_id=document.id, parent_id=None, kind="chapter", title="2. Literature Review", order=2, stable_key="ch2", page_start=6, page_end=25, has_text=True),
+        SectionView(id=section_ids[5], document_id=document.id, parent_id=section_ids[4], kind="section", title="2.1 Digital Transformation Frameworks", order=1, stable_key="ch2_s1", page_start=6, page_end=12, has_text=True),
+        SectionView(id=section_ids[6], document_id=document.id, parent_id=section_ids[4], kind="section", title="2.2 SME Context", order=2, stable_key="ch2_s2", page_start=12, page_end=18, has_text=True),
+        SectionView(id=section_ids[7], document_id=document.id, parent_id=section_ids[4], kind="section", title="2.3 Theoretical Lens", order=3, stable_key="ch2_s3", page_start=18, page_end=25, has_text=True),
+        SectionView(id=section_ids[8], document_id=document.id, parent_id=None, kind="chapter", title="3. Methodology", order=3, stable_key="ch3", page_start=26, page_end=40, has_text=True),
+        SectionView(id=section_ids[9], document_id=document.id, parent_id=section_ids[8], kind="section", title="3.1 Research Design", order=1, stable_key="ch3_s1", page_start=26, page_end=30, has_text=True),
+        SectionView(id=section_ids[10], document_id=document.id, parent_id=section_ids[8], kind="section", title="3.2 Sampling Strategy", order=2, stable_key="ch3_s2", page_start=30, page_end=34, has_text=True),
+        SectionView(id=section_ids[11], document_id=document.id, parent_id=section_ids[8], kind="section", title="3.3 Data Collection", order=3, stable_key="ch3_s3", page_start=34, page_end=37, has_text=True),
+        SectionView(id=section_ids[12], document_id=document.id, parent_id=section_ids[8], kind="section", title="3.4 Analysis Methods", order=4, stable_key="ch3_s4", page_start=37, page_end=40, has_text=True),
+        SectionView(id=section_ids[13], document_id=document.id, parent_id=None, kind="chapter", title="4. Findings", order=4, stable_key="ch4", page_start=41, page_end=65, has_text=True),
+        SectionView(id=section_ids[14], document_id=document.id, parent_id=section_ids[13], kind="section", title="4.1 Quantitative Results", order=1, stable_key="ch4_s1", page_start=41, page_end=50, has_text=True),
+        SectionView(id=section_ids[15], document_id=document.id, parent_id=section_ids[13], kind="section", title="4.2 Qualitative Insights", order=2, stable_key="ch4_s2", page_start=50, page_end=58, has_text=True),
+        SectionView(id=section_ids[16], document_id=document.id, parent_id=section_ids[13], kind="section", title="4.3 Integration", order=3, stable_key="ch4_s3", page_start=58, page_end=65, has_text=True),
+        SectionView(id=section_ids[17], document_id=document.id, parent_id=None, kind="chapter", title="5. Discussion", order=5, stable_key="ch5", page_start=66, page_end=80, has_text=True),
+        SectionView(id=section_ids[18], document_id=document.id, parent_id=section_ids[17], kind="section", title="5.1 Objective Achievement", order=1, stable_key="ch5_s1", page_start=66, page_end=70, has_text=True),
+        SectionView(id=section_ids[19], document_id=document.id, parent_id=section_ids[17], kind="section", title="5.2 Theoretical Contributions", order=2, stable_key="ch5_s2", page_start=70, page_end=75, has_text=True),
+        SectionView(id=section_ids[20], document_id=document.id, parent_id=section_ids[17], kind="section", title="5.3 Practical Implications", order=3, stable_key="ch5_s3", page_start=75, page_end=80, has_text=True),
+        SectionView(id=section_ids[21], document_id=document.id, parent_id=None, kind="chapter", title="6. Conclusion", order=6, stable_key="ch6", page_start=81, page_end=88, has_text=True),
+        SectionView(id=section_ids[22], document_id=document.id, parent_id=section_ids[21], kind="section", title="6.1 Summary", order=1, stable_key="ch6_s1", page_start=81, page_end=84, has_text=True),
+        SectionView(id=section_ids[23], document_id=document.id, parent_id=section_ids[21], kind="section", title="6.2 Limitations", order=2, stable_key="ch6_s2", page_start=84, page_end=86, has_text=True),
+        SectionView(id=section_ids[24], document_id=document.id, parent_id=section_ids[21], kind="section", title="6.3 Recommendations", order=3, stable_key="ch6_s3", page_start=86, page_end=88, has_text=True),
     ]
-    for i, s in enumerate(sections):
-        state.sections.setdefault(document.id, []).append(s)
-        state.next_section_id += 1
+    state.sections[document.id] = sections
 
     # Job (completed)
     job = JobStatusView(
-        id=state.next_job_id,
+        id=job_id,
         document_id=document.id,
         type="audit",
         status="completed",
@@ -127,175 +147,178 @@ def _seed_demo_data(state: DemoUserState) -> None:
             "verify": "completed",
             "assemble_report": "completed",
         },
-        attempts=1,
+        section_progress_current=25,
+        section_progress_total=25,
+        queue_position=None,
+        estimated_wait_seconds=None,
         error_code=None,
         created_at=datetime(2024, 1, 20, 14, 5),
         updated_at=datetime(2024, 1, 20, 14, 15),
     )
     state.jobs[job.id] = job
-    state.next_job_id += 1
 
-    # Findings (8-12 across severities and types)
+    # Findings (12 across severities and types)
     findings_data = [
         {
+            "id": finding_ids[0],
             "category": "Objectives",
             "type": "objective_not_analysed",
             "severity": "high",
             "confidence": 0.92,
             "explanation": "The dissertation states three research objectives in Chapter 1, but only two are explicitly addressed in the findings and discussion chapters. Objective 3 ('To evaluate the long-term sustainability of digital transformation initiatives') is not analysed or discussed.",
             "evidence": [
-                {"section_id": sections[2].id, "quote": "Objective 3: To evaluate the long-term sustainability of digital transformation initiatives in UK SMEs."},
-                {"section_id": sections[17].id, "quote": "This study addressed two primary objectives: understanding adoption barriers and identifying success factors."},
+                {"section_id": section_ids[2], "quote": "Objective 3: To evaluate the long-term sustainability of digital transformation initiatives in UK SMEs."},
+                {"section_id": section_ids[18], "quote": "This study addressed two primary objectives: understanding adoption barriers and identifying success factors."},
             ],
             "examiner_question": "How does the analysis address Objective 3 regarding long-term sustainability, or should this objective be removed or reframed?",
         },
         {
+            "id": finding_ids[1],
             "category": "Research Questions",
             "type": "research_question_unanswered",
             "severity": "high",
             "confidence": 0.88,
             "explanation": "Research Question 2 ('How do organisational culture and leadership influence digital transformation outcomes?') is posed in Chapter 1 but the discussion chapter does not provide a clear answer. The qualitative findings touch on culture but do not synthesise a direct response.",
             "evidence": [
-                {"section_id": sections[3].id, "quote": "RQ2: How do organisational culture and leadership influence digital transformation outcomes?"},
-                {"section_id": sections[18].id, "quote": "The findings reveal several cultural factors that appear relevant to transformation outcomes."},
+                {"section_id": section_ids[3], "quote": "RQ2: How do organisational culture and leadership influence digital transformation outcomes?"},
+                {"section_id": section_ids[18], "quote": "The findings reveal several cultural factors that appear relevant to transformation outcomes."},
             ],
             "examiner_question": "What is the answer to Research Question 2 based on your evidence, and where is it explicitly stated?",
         },
         {
+            "id": finding_ids[2],
             "category": "Methodology",
             "type": "method_inconsistent_with_design",
             "severity": "medium",
             "confidence": 0.85,
             "explanation": "Chapter 3 states a 'sequential explanatory mixed-methods design' (quantitative survey followed by qualitative interviews), but the methodology section describes concurrent data collection. The design label and the described procedure are inconsistent.",
             "evidence": [
-                {"section_id": sections[9].id, "quote": "This study employs a sequential explanatory mixed-methods design."},
-                {"section_id": sections[11].id, "quote": "The survey and interviews were conducted concurrently over a 12-week period."},
+                {"section_id": section_ids[9], "quote": "This study employs a sequential explanatory mixed-methods design."},
+                {"section_id": section_ids[11], "quote": "The survey and interviews were conducted concurrently over a 12-week period."},
             ],
             "examiner_question": "Is the design sequential or concurrent? Please clarify the design label or the procedure to ensure consistency.",
         },
         {
+            "id": finding_ids[3],
             "category": "Methodology",
             "type": "sampling_unjustified",
             "severity": "medium",
             "confidence": 0.78,
             "explanation": "The sampling strategy for the qualitative phase uses 'purposive sampling of 12 SME owner-managers' but provides no justification for the number 12, nor for the selection criteria beyond 'experience with digital transformation'. Saturation is not discussed.",
             "evidence": [
-                {"section_id": sections[10].id, "quote": "A purposive sample of 12 SME owner-managers with experience of digital transformation was recruited."},
+                {"section_id": section_ids[10], "quote": "A purposive sample of 12 SME owner-managers with experience of digital transformation was recruited."},
             ],
             "examiner_question": "How was the sample size of 12 determined, and what evidence supports that data saturation was achieved?",
         },
         {
+            "id": finding_ids[4],
             "category": "Methodology",
             "type": "sample_size_unexplained",
             "severity": "medium",
             "confidence": 0.81,
             "explanation": "The quantitative survey targets 200 responses but the power analysis or rationale for this number is not provided. The final achieved sample is 147, and no discussion of statistical power or non-response bias is included.",
             "evidence": [
-                {"section_id": sections[10].id, "quote": "The target sample size for the survey was 200 UK SMEs."},
-                {"section_id": sections[13].id, "quote": "A total of 147 valid responses were received."},
+                {"section_id": section_ids[10], "quote": "The target sample size for the survey was 200 UK SMEs."},
+                {"section_id": section_ids[13], "quote": "A total of 147 valid responses were received."},
             ],
             "examiner_question": "What was the basis for the target sample size of 200, and how does the achieved sample of 147 affect the statistical power of your quantitative analyses?",
         },
         {
+            "id": finding_ids[5],
             "category": "Analysis",
             "type": "analysis_not_matching_question",
             "severity": "high",
             "confidence": 0.90,
             "explanation": "Research Question 1 asks about 'barriers to adoption' but the quantitative analysis uses multiple regression with 'digital maturity score' as the dependent variable. The independent variables are organisational factors, not barriers. The analysis does not directly model barriers.",
             "evidence": [
-                {"section_id": sections[3].id, "quote": "RQ1: What are the primary barriers to digital transformation adoption in UK SMEs?"},
-                {"section_id": sections[12].id, "quote": "A multiple regression model was estimated with digital maturity score as the dependent variable."},
+                {"section_id": section_ids[3], "quote": "RQ1: What are the primary barriers to digital transformation adoption in UK SMEs?"},
+                {"section_id": section_ids[12], "quote": "A multiple regression model was estimated with digital maturity score as the dependent variable."},
             ],
             "examiner_question": "How does the regression model with digital maturity as the outcome address RQ1 about adoption barriers? Should RQ1 be reframed or the analysis changed?",
         },
         {
+            "id": finding_ids[6],
             "category": "Claims",
             "type": "overstated_claim",
             "severity": "high",
             "confidence": 0.95,
             "explanation": "The conclusion states that 'digital transformation proves to be essential for SME survival' based on correlational survey data. The study design cannot support causal claims about survival. The language 'proves' and 'essential' overstates the evidence.",
             "evidence": [
-                {"section_id": sections[21].id, "quote": "This research proves that digital transformation is essential for SME survival in the modern economy."},
-                {"section_id": sections[13].id, "quote": "Higher digital maturity scores were associated with higher self-reported growth (r = 0.34, p < 0.01)."},
+                {"section_id": section_ids[21], "quote": "This research proves that digital transformation is essential for SME survival in the modern economy."},
+                {"section_id": section_ids[13], "quote": "Higher digital maturity scores were associated with higher self-reported growth (r = 0.34, p < 0.01)."},
             ],
             "examiner_question": "Given the correlational design, how do you justify the causal claim that digital transformation 'proves to be essential for survival'? Would 'is associated with' be more accurate?",
         },
         {
+            "id": finding_ids[7],
             "category": "Discussion",
             "type": "finding_not_discussed",
             "severity": "medium",
             "confidence": 0.83,
             "explanation": "The qualitative findings identify 'employee resistance' as a major theme (4.2), but this theme is not discussed in Chapter 5. The discussion focuses only on leadership and culture, omitting a key finding.",
             "evidence": [
-                {"section_id": sections[14].id, "quote": "Employee resistance emerged as a dominant theme across all 12 interviews, with participants describing..."},
-                {"section_id": sections[17].id, "quote": "The discussion focuses on leadership commitment and organisational culture as primary enablers."},
+                {"section_id": section_ids[15], "quote": "Employee resistance emerged as a dominant theme across all 12 interviews, with participants describing..."},
+                {"section_id": section_ids[18], "quote": "The discussion focuses on leadership commitment and organisational culture as primary enablers."},
             ],
             "examiner_question": "Why is the theme of employee resistance from the qualitative findings not addressed in the discussion chapter?",
         },
         {
+            "id": finding_ids[8],
             "category": "Theory",
             "type": "theory_not_applied",
             "severity": "low",
             "confidence": 0.75,
             "explanation": "Chapter 2 introduces the 'Dynamic Capabilities Framework' as a theoretical lens, but the discussion chapter does not explicitly link findings back to this framework. The theory appears only in the literature review.",
             "evidence": [
-                {"section_id": sections[7].id, "quote": "This study adopts the Dynamic Capabilities Framework (Teece, 2007) as its theoretical lens."},
-                {"section_id": sections[18].id, "quote": "The findings contribute to understanding SME digital transformation in practice."},
+                {"section_id": section_ids[7], "quote": "This study adopts the Dynamic Capabilities Framework (Teece, 2007) as its theoretical lens."},
+                {"section_id": section_ids[19], "quote": "The findings contribute to understanding SME digital transformation in practice."},
             ],
             "examiner_question": "How do your findings relate to the Dynamic Capabilities Framework introduced in Chapter 2? Where is this framework applied in the analysis or discussion?",
         },
         {
+            "id": finding_ids[9],
             "category": "Recommendations",
             "type": "recommendation_unsupported",
             "severity": "high",
             "confidence": 0.89,
             "explanation": "The dissertation recommends that 'all UK SMEs should appoint a Chief Digital Officer' but the study only interviewed 12 owner-managers and surveyed 147 SMEs. No evidence is presented about the effectiveness of CDO appointments.",
             "evidence": [
-                {"section_id": sections[23].id, "quote": "It is recommended that all UK SMEs appoint a Chief Digital Officer to lead transformation efforts."},
-                {"section_id": sections[10].id, "quote": "A purposive sample of 12 SME owner-managers... was recruited."},
+                {"section_id": section_ids[24], "quote": "It is recommended that all UK SMEs appoint a Chief Digital Officer to lead transformation efforts."},
+                {"section_id": section_ids[10], "quote": "A purposive sample of 12 SME owner-managers... was recruited."},
             ],
             "examiner_question": "What evidence from your study supports the recommendation that all SMEs should appoint a CDO? Is this recommendation grounded in your findings or external sources?",
         },
         {
+            "id": finding_ids[10],
             "category": "Consistency",
             "type": "contradiction",
             "severity": "high",
             "confidence": 0.93,
             "explanation": "Chapter 4 reports that 'larger SMEs (50-249 employees) show higher digital maturity' (quantitative), but the qualitative findings state that 'smaller SMEs are more agile and transform faster'. These claims are contradictory and neither is qualified.",
             "evidence": [
-                {"section_id": sections[13].id, "quote": "Larger SMEs (50-249 employees) showed significantly higher digital maturity scores (M = 4.2) than smaller SMEs (M = 3.1)."},
-                {"section_id": sections[14].id, "quote": "Participants from smaller SMEs consistently described greater agility and faster transformation cycles."},
+                {"section_id": section_ids[13], "quote": "Larger SMEs (50-249 employees) showed significantly higher digital maturity scores (M = 4.2) than smaller SMEs (M = 3.1)."},
+                {"section_id": section_ids[15], "quote": "Participants from smaller SMEs consistently described greater agility and faster transformation cycles."},
             ],
             "examiner_question": "How do you reconcile the quantitative finding that larger SMEs have higher digital maturity with the qualitative claim that smaller SMEs transform faster? Are these measuring different constructs?",
         },
         {
+            "id": finding_ids[11],
             "category": "References",
             "type": "citation_mismatch",
             "severity": "medium",
             "confidence": 0.87,
             "explanation": "The in-text citation '(Smith & Jones, 2021)' appears multiple times but the reference list contains 'Smith, J. & Jones, A. (2022). Digital transformation in SMEs.' The year and author initials do not match.",
             "evidence": [
-                {"section_id": sections[5].id, "quote": "Recent studies (Smith & Jones, 2021) have shown..."},
-                {"section_id": sections[5].id, "quote": "Smith, J. & Jones, A. (2022). Digital transformation in SMEs. Journal of Business Research, 45, 112-128."},
+                {"section_id": section_ids[5], "quote": "Recent studies (Smith & Jones, 2021) have shown..."},
+                {"section_id": section_ids[5], "quote": "Smith, J. & Jones, A. (2022). Digital transformation in SMEs. Journal of Business Research, 45, 112-128."},
             ],
             "examiner_question": "Please verify the citation '(Smith & Jones, 2021)' against the reference list entry for 2022. Which is correct?",
         },
-        {
-            "category": "References",
-            "type": "outdated_sources_concentration",
-            "severity": "low",
-            "confidence": 0.72,
-            "explanation": "The literature review on digital transformation frameworks (Section 2.1) cites 15 sources, of which 11 are from 2015 or earlier. The field has evolved rapidly; the review may not reflect current frameworks.",
-            "evidence": [
-                {"section_id": sections[5].id, "quote": "Key frameworks include those by Porter (1985), Teece (2007), and Westerman et al. (2014)."},
-            ],
-            "examiner_question": "Given the rapid evolution of digital transformation research, how current is the framework review in Section 2.1? Are there significant post-2020 frameworks that should be included?",
-        },
     ]
 
-    for i, f in enumerate(findings_data):
+    for f in findings_data:
         finding = FindingView(
-            id=state.next_finding_id,
+            id=f["id"],
             document_id=document.id,
             category=f["category"],
             type=f["type"],
@@ -305,27 +328,18 @@ def _seed_demo_data(state: DemoUserState) -> None:
             explanation=f["explanation"],
             evidence=f["evidence"],
             examiner_question=f["examiner_question"],
-            prompt_version="v1",
-            model="demo-model",
-            fingerprint=f"demo-fingerprint-{i}",
-            first_seen_document_id=document.id,
-            resolved_in_document_id=None,
             user_note=None,
         )
         state.findings.setdefault(document.id, []).append(finding)
         state.finding_status[finding.id] = "open"
-        state.next_finding_id += 1
-
-    # Update project document count
-    project.document_count = 1
 
     # ──────────────────────────────────────────────────────────────────────
-    # NEW: Ledger items and spine (UI-5)
+    # Ledger items and spine (UI-5)
     # ──────────────────────────────────────────────────────────────────────
     ledger_items = [
         # Objectives
         LedgerItemView(
-            id=state.next_ledger_id, document_id=document.id, section_id=sections[2].id,
+            id=ledger_ids[0], document_id=document.id, section_id=section_ids[2],
             kind="objective", label="Objective 1",
             text="To identify the primary barriers to digital transformation adoption in UK SMEs.",
             normalised_value="identify primary barriers to digital transformation adoption in UK SMEs",
@@ -333,7 +347,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="a1b2c3d4", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+1, document_id=document.id, section_id=sections[2].id,
+            id=ledger_ids[1], document_id=document.id, section_id=section_ids[2],
             kind="objective", label="Objective 2",
             text="To determine the success factors for digital transformation implementation.",
             normalised_value="determine success factors for digital transformation implementation",
@@ -341,7 +355,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="e5f6g7h8", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+2, document_id=document.id, section_id=sections[2].id,
+            id=ledger_ids[2], document_id=document.id, section_id=section_ids[2],
             kind="objective", label="Objective 3",
             text="To evaluate the long-term sustainability of digital transformation initiatives in UK SMEs.",
             normalised_value="evaluate long-term sustainability of digital transformation initiatives in UK SMEs",
@@ -350,7 +364,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Research Questions
         LedgerItemView(
-            id=state.next_ledger_id+3, document_id=document.id, section_id=sections[3].id,
+            id=ledger_ids[3], document_id=document.id, section_id=section_ids[3],
             kind="research_question", label="RQ 1",
             text="What are the primary barriers to digital transformation adoption in UK SMEs?",
             normalised_value="what are the primary barriers to digital transformation adoption in UK SMEs",
@@ -358,7 +372,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="m3n4o5p6", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+4, document_id=document.id, section_id=sections[3].id,
+            id=ledger_ids[4], document_id=document.id, section_id=section_ids[3],
             kind="research_question", label="RQ 2",
             text="How do organisational culture and leadership influence digital transformation outcomes?",
             normalised_value="how do organisational culture and leadership influence digital transformation outcomes",
@@ -367,7 +381,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Design
         LedgerItemView(
-            id=state.next_ledger_id+5, document_id=document.id, section_id=sections[9].id,
+            id=ledger_ids[5], document_id=document.id, section_id=section_ids[9],
             kind="design", label="Research Design",
             text="Sequential explanatory mixed-methods design: quantitative survey followed by qualitative interviews.",
             normalised_value="sequential explanatory mixed-methods design",
@@ -376,7 +390,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Sampling
         LedgerItemView(
-            id=state.next_ledger_id+6, document_id=document.id, section_id=sections[10].id,
+            id=ledger_ids[6], document_id=document.id, section_id=section_ids[10],
             kind="sampling", label="Qualitative Sampling",
             text="Purposive sampling of 12 SME owner-managers with experience of digital transformation.",
             normalised_value="purposive sampling of 12 SME owner-managers",
@@ -384,7 +398,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="y5z6a7b8", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+7, document_id=document.id, section_id=sections[10].id,
+            id=ledger_ids[7], document_id=document.id, section_id=section_ids[10],
             kind="sample_size", label="Quantitative Sample Size",
             text="Target survey sample of 200 UK SMEs; 147 valid responses received.",
             normalised_value="target 200, achieved 147",
@@ -393,7 +407,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Analysis Method
         LedgerItemView(
-            id=state.next_ledger_id+8, document_id=document.id, section_id=sections[12].id,
+            id=ledger_ids[8], document_id=document.id, section_id=section_ids[12],
             kind="analysis_method", label="Quantitative Analysis",
             text="Multiple regression with digital maturity score as dependent variable; organisational factors as independent variables.",
             normalised_value="multiple regression with digital maturity score as dependent variable",
@@ -401,7 +415,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="g3h4i5j6", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+9, document_id=document.id, section_id=sections[12].id,
+            id=ledger_ids[9], document_id=document.id, section_id=section_ids[12],
             kind="analysis_method", label="Qualitative Analysis",
             text="Thematic analysis of interview transcripts using NVivo; codes grouped into themes.",
             normalised_value="thematic analysis of interview transcripts",
@@ -410,7 +424,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Findings
         LedgerItemView(
-            id=state.next_ledger_id+10, document_id=document.id, section_id=sections[13].id,
+            id=ledger_ids[10], document_id=document.id, section_id=section_ids[13],
             kind="finding", label="Finding 1",
             text="Larger SMEs (50-249 employees) showed significantly higher digital maturity scores (M = 4.2) than smaller SMEs (M = 3.1).",
             normalised_value="larger SMEs show higher digital maturity scores",
@@ -418,7 +432,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="o1p2q3r4", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+11, document_id=document.id, section_id=sections[14].id,
+            id=ledger_ids[11], document_id=document.id, section_id=section_ids[15],
             kind="finding", label="Finding 2",
             text="Employee resistance emerged as a dominant theme across all 12 interviews.",
             normalised_value="employee resistance is a dominant theme",
@@ -426,7 +440,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
             source_hash="s5t6u7v8", extractor_version="v1",
         ),
         LedgerItemView(
-            id=state.next_ledger_id+12, document_id=document.id, section_id=sections[14].id,
+            id=ledger_ids[12], document_id=document.id, section_id=section_ids[15],
             kind="finding", label="Finding 3",
             text="Participants from smaller SMEs consistently described greater agility and faster transformation cycles.",
             normalised_value="smaller SMEs are more agile and transform faster",
@@ -435,7 +449,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Claims
         LedgerItemView(
-            id=state.next_ledger_id+13, document_id=document.id, section_id=sections[21].id,
+            id=ledger_ids[13], document_id=document.id, section_id=section_ids[21],
             kind="claim", label="Claim 1",
             text="This research proves that digital transformation is essential for SME survival in the modern economy.",
             normalised_value="digital transformation proves essential for SME survival",
@@ -444,7 +458,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Recommendations
         LedgerItemView(
-            id=state.next_ledger_id+14, document_id=document.id, section_id=sections[23].id,
+            id=ledger_ids[14], document_id=document.id, section_id=section_ids[24],
             kind="recommendation", label="Recommendation 1",
             text="It is recommended that all UK SMEs appoint a Chief Digital Officer to lead transformation efforts.",
             normalised_value="all UK SMEs should appoint a Chief Digital Officer",
@@ -453,7 +467,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Theory
         LedgerItemView(
-            id=state.next_ledger_id+15, document_id=document.id, section_id=sections[7].id,
+            id=ledger_ids[15], document_id=document.id, section_id=section_ids[7],
             kind="theory", label="Theoretical Lens",
             text="Dynamic Capabilities Framework (Teece, 2007) adopted as theoretical lens.",
             normalised_value="dynamic capabilities framework",
@@ -462,7 +476,7 @@ def _seed_demo_data(state: DemoUserState) -> None:
         ),
         # Limitations
         LedgerItemView(
-            id=state.next_ledger_id+16, document_id=document.id, section_id=sections[22].id,
+            id=ledger_ids[16], document_id=document.id, section_id=section_ids[23],
             kind="limitation", label="Limitation 1",
             text="The study is limited to UK SMEs and may not generalise to other contexts.",
             normalised_value="limited to UK SMEs, may not generalise",
@@ -473,7 +487,6 @@ def _seed_demo_data(state: DemoUserState) -> None:
 
     for item in ledger_items:
         state.ledger_items.setdefault(document.id, []).append(item)
-        state.next_ledger_id += 1
 
     # Spine
     spine = SpineView(
@@ -500,7 +513,8 @@ def _seed_demo_data(state: DemoUserState) -> None:
         recommendations=[
             "UK SMEs should appoint a Chief Digital Officer to lead transformation efforts.",
         ],
+        theories=["Dynamic Capabilities Framework (Teece, 2007)"],
+        limitations=["Limited to UK SMEs; may not generalise to other contexts."],
         token_count=1250,
     )
-    # Store spine in state (using a simple attribute)
     state.spine = spine

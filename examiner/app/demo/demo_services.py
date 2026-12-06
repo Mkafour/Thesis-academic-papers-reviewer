@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Dict, Any
 from datetime import datetime
+import uuid
 
 from app.services.contracts import (
     ProjectService, DocumentService, AnalysisService,
@@ -11,7 +12,7 @@ from app.services.contracts import (
 from app.schemas import (
     UserView, ProjectView, DocumentView, SectionView,
     JobStatusView, FindingView, ReportView, CompareView,
-    LedgerView, LedgerItemView, SpineView
+    LedgerView, LedgerItemView, SpineView, ProjectCreate
 )
 from app.demo.demo_data import get_state, DEMO_USERS
 
@@ -19,29 +20,31 @@ from app.demo.demo_data import get_state, DEMO_USERS
 class DemoProjectService:
     """Demo implementation of ProjectService using in-memory state."""
 
-    async def list_projects(self, user_id: int) -> List[ProjectView]:
+    async def list_projects(self, user_id: str) -> List[ProjectView]:
         state = get_state(user_id)
         return list(state.projects.values())
 
-    async def get_project(self, user_id: int, project_id: int) -> Optional[ProjectView]:
+    async def get_project(self, user_id: str, project_id: str) -> Optional[ProjectView]:
         state = get_state(user_id)
         return state.projects.get(project_id)
 
-    async def create_project(self, user_id: int, title: str, level: str, discipline: str) -> ProjectView:
+    async def create_project(self, user_id: str, title: str, level: str, discipline: str) -> ProjectView:
         state = get_state(user_id)
         project = ProjectView(
-            id=state.next_project_id,
+            id=str(uuid.uuid4()),
             title=title,
             level=level,
             discipline=discipline,
-            created_at=datetime.now(),
             document_count=0,
+            latest_version=0,
+            latest_status=None,
+            created_at=datetime.now(),
+            updated_at=datetime.now(),
         )
         state.projects[project.id] = project
-        state.next_project_id += 1
         return project
 
-    async def delete_project(self, user_id: int, project_id: int) -> bool:
+    async def delete_project(self, user_id: str, project_id: str) -> bool:
         state = get_state(user_id)
         if project_id in state.projects:
             # Also delete associated documents (cascade)
@@ -63,51 +66,55 @@ class DemoProjectService:
 class DemoDocumentService:
     """Demo implementation of DocumentService using in-memory state."""
 
-    async def list_documents(self, user_id: int, project_id: int) -> List[DocumentView]:
+    async def list_documents(self, user_id: str, project_id: str) -> List[DocumentView]:
         state = get_state(user_id)
         return [d for d in state.documents.values() if d.project_id == project_id]
 
-    async def get_document(self, user_id: int, document_id: int) -> Optional[DocumentView]:
+    async def get_document(self, user_id: str, document_id: str) -> Optional[DocumentView]:
         state = get_state(user_id)
         return state.documents.get(document_id)
 
-    async def create_document(self, user_id: int, project_id: int, file_name: str) -> DocumentView:
+    async def create_document(self, user_id: str, project_id: str, file_name: str) -> DocumentView:
         state = get_state(user_id)
         # Get next version number for this project
         existing_versions = [d.version_no for d in state.documents.values() if d.project_id == project_id]
         next_version = max(existing_versions, default=0) + 1
 
         document = DocumentView(
-            id=state.next_document_id,
+            id=str(uuid.uuid4()),
             project_id=project_id,
             version_no=next_version,
             status="uploaded",
+            images_not_analysed=0,
+            equations_not_analysed=0,
+            text_char_count=0,
             created_at=datetime.now(),
-            file_name=file_name,
         )
         state.documents[document.id] = document
-        state.next_document_id += 1
 
         # Update project document count
         project = state.projects.get(project_id)
         if project:
             project.document_count = len([d for d in state.documents.values() if d.project_id == project_id])
+            project.latest_version = next_version
+            project.latest_status = "uploaded"
+            project.updated_at = datetime.now()
 
         return document
 
-    async def get_outline(self, user_id: int, document_id: int) -> List[SectionView]:
+    async def get_outline(self, user_id: str, document_id: str) -> List[SectionView]:
         state = get_state(user_id)
         return state.sections.get(document_id, [])
 
-    async def update_outline(self, user_id: int, document_id: int, sections: List[Dict[str, Any]]) -> List[SectionView]:
+    async def update_outline(self, user_id: str, document_id: str, sections: List[Dict[str, Any]]) -> List[SectionView]:
         state = get_state(user_id)
         # In demo, just return existing sections (corrections not persisted)
         return state.sections.get(document_id, [])
 
-    async def start_analysis(self, user_id: int, document_id: int) -> JobStatusView:
+    async def start_analysis(self, user_id: str, document_id: str) -> JobStatusView:
         state = get_state(user_id)
         job = JobStatusView(
-            id=state.next_job_id,
+            id=str(uuid.uuid4()),
             document_id=document_id,
             type="audit",
             status="queued",
@@ -121,13 +128,15 @@ class DemoDocumentService:
                 "verify": "pending",
                 "assemble_report": "pending",
             },
-            attempts=0,
+            section_progress_current=0,
+            section_progress_total=0,
+            queue_position=1,
+            estimated_wait_seconds=30,
             error_code=None,
             created_at=datetime.now(),
             updated_at=datetime.now(),
         )
         state.jobs[job.id] = job
-        state.next_job_id += 1
 
         # Update document status
         doc = state.documents.get(document_id)
@@ -136,11 +145,11 @@ class DemoDocumentService:
 
         return job
 
-    async def get_job_status(self, user_id: int, job_id: int) -> Optional[JobStatusView]:
+    async def get_job_status(self, user_id: str, job_id: str) -> Optional[JobStatusView]:
         state = get_state(user_id)
         return state.jobs.get(job_id)
 
-    async def get_ledger(self, user_id: int, document_id: int) -> Optional[LedgerView]:
+    async def get_ledger(self, user_id: str, document_id: str) -> Optional[LedgerView]:
         state = get_state(user_id)
         items = state.ledger_items.get(document_id, [])
         if not items:
@@ -170,6 +179,8 @@ class DemoDocumentService:
                 key_findings=[],
                 conclusions=[],
                 recommendations=[],
+                theories=[],
+                limitations=[],
                 token_count=0,
             )
 
@@ -184,7 +195,7 @@ class DemoDocumentService:
 class DemoAnalysisService:
     """Demo implementation of AnalysisService - simulates job progress over time."""
 
-    async def run_audit(self, job_id: int) -> None:
+    async def run_audit(self, job_id: str) -> None:
         # In demo mode, the job progress is simulated by the progress page
         # based on elapsed time. This method is not actually called.
         pass
@@ -193,7 +204,7 @@ class DemoAnalysisService:
 class DemoReportService:
     """Demo implementation of ReportService using in-memory state."""
 
-    async def get_report(self, user_id: int, document_id: int, filters: Dict[str, str]) -> ReportView:
+    async def get_report(self, user_id: str, document_id: str, filters: Dict[str, str]) -> ReportView:
         state = get_state(user_id)
         findings = state.findings.get(document_id, [])
 
@@ -231,7 +242,7 @@ class DemoReportService:
             is_preliminary=False,
         )
 
-    async def update_finding_status(self, user_id: int, finding_id: int, status: str, note: Optional[str]) -> FindingView:
+    async def update_finding_status(self, user_id: str, finding_id: str, status: str, note: Optional[str]) -> FindingView:
         state = get_state(user_id)
         # Find the finding across all documents
         for doc_findings in state.findings.values():
@@ -248,7 +259,7 @@ class DemoReportService:
 class DemoCompareService:
     """Demo implementation of CompareService."""
 
-    async def compare_versions(self, user_id: int, project_id: int, from_version: int, to_version: int) -> CompareView:
+    async def compare_versions(self, user_id: str, project_id: str, from_version: int, to_version: int) -> CompareView:
         state = get_state(user_id)
         # Find documents for these versions
         from_doc = next((d for d in state.documents.values() if d.project_id == project_id and d.version_no == from_version), None)
@@ -281,10 +292,10 @@ class DemoCompareService:
 class DemoQuotaService:
     """Demo implementation of QuotaService - always allows."""
 
-    async def check_quota(self, user_id: int) -> bool:
+    async def check_quota(self, user_id: str) -> bool:
         return True
 
-    async def consume_quota(self, user_id: int) -> None:
+    async def consume_quota(self, user_id: str) -> None:
         pass
 
 
