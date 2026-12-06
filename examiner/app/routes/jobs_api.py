@@ -11,7 +11,7 @@ router = APIRouter()
 
 
 @router.get("/jobs/{job_id}/status")
-async def job_status(request: Request, job_id: int, user_id: int = Depends(require_user)):
+async def job_status(request: Request, job_id: str, user_id: str = Depends(require_user)):
     """Job status JSON for progress polling - demo implementation."""
     document_service = ServiceFactory.document_service()
     job = await document_service.get_job_status(user_id, job_id)

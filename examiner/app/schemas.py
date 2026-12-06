@@ -22,7 +22,7 @@ class UserView(BaseModel):
 class DemoBannerView(BaseModel):
     """Demo mode banner data."""
     active: bool
-    user_id: str
+    user_id: str | None = None
     message: str = "Demo mode — data is fictional and not persisted"
 
 
@@ -126,6 +126,7 @@ class LedgerView(BaseModel):
 class JobStatusView(BaseModel):
     """Job status for progress polling."""
     id: str
+    document_id: Optional[str] = None
     status: str  # queued, running, completed, failed
     stage_progress: Dict[str, str] = {}
     section_progress_current: int = 0
@@ -152,14 +153,16 @@ class FindingView(BaseModel):
     evidence: List[Dict[str, str]]
     examiner_question: str
     user_note: Optional[str] = None
+    fingerprint: Optional[str] = None
 
 
 class ReportView(BaseModel):
     """Full report page data."""
     document_id: str
-    summary: Dict[str, int]
+    summary: Dict[str, Any]
     findings: List[FindingView]
     filters: Dict[str, Any]
+    is_preliminary: bool = False
 
 
 class CompareView(BaseModel):

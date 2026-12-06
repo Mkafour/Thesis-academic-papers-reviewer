@@ -14,7 +14,7 @@ templates = Jinja2Templates(directory="app/templates")
 
 
 @router.get("/documents/{document_id}/report", response_class=HTMLResponse)
-async def report_page(request: Request, document_id: int, user_id: int = Depends(require_user)):
+async def report_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Report page with filters and findings."""
     demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
 
@@ -52,5 +52,4 @@ async def report_page(request: Request, document_id: int, user_id: int = Depends
             "report": report,
         },
     )
-    set_csrf_cookie(response)
     return response

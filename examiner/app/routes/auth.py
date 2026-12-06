@@ -35,13 +35,15 @@ async def login_page(request: Request):
             "demo_banner": demo_banner,
         },
     )
-    set_csrf_cookie(response)
     return response
 
 
 @router.post("/dev-login")
-async def dev_login(request: Request, user_id: int = Form(...)):
+async def dev_login(request: Request, user_id: str = Form(...), csrf_token: str = Form("")):
     """Dev-only login: sets session cookie for chosen fake user."""
+    if not validate_csrf_token(request, csrf_token):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token")
+
     if not settings.is_development:
         raise HTTPException(status_code=404, detail="Not found")
 
@@ -50,12 +52,11 @@ async def dev_login(request: Request, user_id: int = Form(...)):
 
     response = RedirectResponse(url="/projects", status_code=303)
     set_session_cookie(response, user_id)
-    set_csrf_cookie(response)
     return response
 
 
 @router.post("/logout")
-async def logout(request: Request, csrf_token: str = Form(...)):
+async def logout(request: Request, csrf_token: str = Form("")):
     """Logout: clears session cookie. Requires CSRF token."""
     # Validate CSRF
     if not validate_csrf_token(request, csrf_token):

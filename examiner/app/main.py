@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.config import settings
 from app.logging_setup import setup_logging, get_logger
-from app.security import SecurityHeadersMiddleware, get_current_user_id, set_csrf_cookie, generate_csrf_token
+from app.security import SecurityHeadersMiddleware, get_current_user_id, set_csrf_cookie, generate_csrf_token, validate_csrf_token
 from app.rate_limit import RateLimitMiddleware
 from app.errors import (
     http_exception_handler,
@@ -26,7 +26,7 @@ logger = get_logger("main")
 async def lifespan(app: FastAPI):
     # Startup
     setup_logging()
-    logger.info("Application starting", extra={"env": settings.env})
+    logger.info("Application starting", extra={"env": settings.ENV})
 
     # Demo guard: refuse to start if demo services active in non-development
     try:
@@ -51,9 +51,9 @@ def create_app() -> FastAPI:
         redoc_url=None,
     )
 
-    # Middleware order matters: security headers first, then rate limit
-    app.add_middleware(SecurityHeadersMiddleware)
+    # Middleware order matters: security headers wrap the rate limiter
     app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # Static files
     app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -96,8 +96,8 @@ def create_app() -> FastAPI:
         # Ensure CSRF token exists: if request has no CSRF cookie, generate one
         # and set it on BOTH request.state (for current template) and response (for next request)
         csrf_token = request.cookies.get("examiner_csrf")
-        if not csrf_token:
-            csrf_token = generate_csrf_token()
+        if not validate_csrf_token(request, csrf_token):
+            csrf_token = generate_csrf_token(request)
             # We'll set the cookie on the response after call_next
             request.state._new_csrf_token = csrf_token
         request.state.csrf_token = csrf_token

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import sys
+import traceback
 from typing import Any
 
 from app.config import settings
@@ -19,20 +20,27 @@ class HygieneFilter(logging.Filter):
         "full_text", "content", "body", "raw_text"
     }
 
-    def filter(self, record: logging.Record) -> bool:
-        # Check the main message
-        if hasattr(record, "msg") and isinstance(record.msg, str):
-            if self._contains_sensitive(record.msg):
-                record.msg = "[REDACTED: potential sensitive content]"
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Check the final message, including %s arguments
+        try:
+            message = record.getMessage()
+        except Exception:
+            message = "[REDACTED: unformattable log message]"
+        if self._contains_sensitive(message):
+            message = "[REDACTED: potential sensitive content]"
 
-        # Check extra fields
-        for key in list(record.__dict__.keys()):
+        # Keep the exception type and stack, but not its message
+        if record.exc_info and record.exc_info[0]:
+            exc_type, _, tb = record.exc_info
+            message += f"\n{''.join(traceback.format_tb(tb))}{exc_type.__name__}"
+        record.msg, record.args = message, None
+        record.exc_info = record.exc_text = None
+
+        for key, value in list(record.__dict__.items()):
             if key in self.SENSITIVE_KEYS:
                 record.__dict__[key] = "[REDACTED]"
-            elif isinstance(record.__dict__.get(key), str):
-                if self._contains_sensitive(record.__dict__[key]):
-                    record.__dict__[key] = "[REDACTED]"
-
+            elif key != "msg" and isinstance(value, str) and self._contains_sensitive(value):
+                record.__dict__[key] = "[REDACTED]"
         return True
 
     def _contains_sensitive(self, text: str) -> bool:

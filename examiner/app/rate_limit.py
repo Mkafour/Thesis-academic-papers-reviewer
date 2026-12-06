@@ -6,7 +6,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, Tuple
 
-from fastapi import Request, HTTPException
+from fastapi import Request
+from starlette.responses import PlainTextResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import settings
@@ -59,14 +60,9 @@ class RateLimiter:
         )
 
     def _get_client_ip(self, request: Request) -> str:
-        # Trust X-Forwarded-For only if behind a known proxy (not in MVP)
-        # For local dev, use direct client host
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
-    def check(self, request: Request, user_id: int | None) -> Tuple[bool, str]:
+    def check(self, request: Request, user_id: str | None) -> Tuple[bool, str]:
         """
         Check both user and IP buckets. Returns (allowed, reason_if_denied).
         """
@@ -84,7 +80,10 @@ class RateLimiter:
 
 
 # Global instance (configured via settings later if needed)
-rate_limiter = RateLimiter()
+rate_limiter = RateLimiter(
+    user_rate=settings.RATE_LIMIT_PER_MINUTE_USER,
+    ip_rate=settings.RATE_LIMIT_PER_MINUTE_IP,
+)
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -105,6 +104,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             from app.logging_setup import get_logger
             logger = get_logger("rate_limit")
             logger.warning("Rate limit exceeded", extra={"reason": reason, "path": request.url.path})
-            raise HTTPException(status_code=429, detail="Too many requests")
+            return PlainTextResponse("Too many requests", status_code=429, headers={"Retry-After": "60"})
 
         return await call_next(request)

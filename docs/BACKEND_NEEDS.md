@@ -6,7 +6,7 @@
 
 ## Dev Login (GET/POST /login, POST /dev-login)
 - **POST /dev-login**: Accept user_id (alice/bob), create signed session cookie
-- Session: user_id only, 14-day expiry, HttpOnly, SameSite=LaX, Secure in prod
+- Session: user_id only, 14-day expiry, HttpOnly, SameSite=Lax, Secure in prod
 - **Dev only**: Route not registered unless ENV=development
 
 ## Projects List (GET /projects)
@@ -91,7 +91,7 @@ All models in app/models.py with:
 
 ## Security Requirements (from §6)
 - Signed session cookies (user_id only)
-- CSRF on all POST (double-submit cookie, base64url encoded)
+- CSRF on all POST (signed token, bound to the session cookie)
 - Security headers on every response (CSP, HSTS in prod, etc.)
 - Rate limiting (60/min user, 120/min IP)
 - Log hygiene (no document text, quotes, prompts in logs)
@@ -99,3 +99,13 @@ All models in app/models.py with:
 - No inline scripts/styles (CSP nonce only for progress.js)
 - Dev login only in ENV=development
 - Demo guard blocks startup if demo services active in non-dev
+
+## Decisions for B1 (proposed, confirm UUIDs before starting)
+- IDs: UUID strings everywhere (models and migration already use them). Routes, session, view models and demo data currently use int and must change.
+- Enum mismatches to reconcile: finding categories and document statuses in demo data vs models.
+- Cascades: Project -> Documents -> Sections, Ledger, Findings, Jobs. Confirm and test delete.
+- Evidence is stored twice (finding_evidence and view model): keep finding_evidence as the single source.
+- Routes import DEMO_USERS and get_state directly: move behind services.
+- Real services must enforce ownership themselves (404 for other users).
+- Remove unused csrf_protect from security.py.
+- Add pytest, httpx, pytest-asyncio and ruff to requirements-dev.txt.

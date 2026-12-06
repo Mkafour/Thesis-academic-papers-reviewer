@@ -16,10 +16,10 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/projects/{project_id}/compare", response_class=HTMLResponse)
 async def compare_page(
     request: Request,
-    project_id: int,
+    project_id: str,
     from_version: int = 1,
     to_version: int = 2,
-    user_id: int = Depends(require_user),
+    user_id: str = Depends(require_user),
 ):
     """Compare versions page with demo data."""
     demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
@@ -50,5 +50,4 @@ async def compare_page(
             "compare": compare,
         },
     )
-    set_csrf_cookie(response)
     return response

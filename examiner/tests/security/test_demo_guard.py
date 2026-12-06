@@ -1,47 +1,32 @@
-# Phase UI-1: App refuses start if demo services active and ENV != development
-from __future__ import annotations
-
-import os
 import pytest
-from unittest.mock import patch
 
-from app.services.factory import ServiceFactory, DemoGuardError
-from app.demo.demo_services import DemoProjectService
+from app.config import settings
+from app.services.factory import DemoGuardError, ServiceFactory
+
+AREAS = ["project", "document", "analysis", "report", "compare", "quota", "retention"]
 
 
-def test_demo_guard_allows_development_env():
-    """Demo guard should allow startup when ENV=development."""
-    with patch.dict(os.environ, {"ENV": "development"}, clear=False):
-        # Reset factory state
-        ServiceFactory._demo_areas.clear()
-        ServiceFactory._project_service = DemoProjectService()
-        ServiceFactory._demo_areas.add("project")
-        
-        # Should not raise
+@pytest.fixture(autouse=True)
+def fresh_factory(monkeypatch):
+    for area in AREAS:
+        monkeypatch.setattr(ServiceFactory, f"_{area}_service", None)
+    monkeypatch.setattr(ServiceFactory, "_demo_areas", set())
+
+
+def test_allows_demo_in_development(monkeypatch):
+    monkeypatch.setattr(settings, "ENV", "development")
+    ServiceFactory.check_demo_guard()
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_blocks_demo_outside_development(monkeypatch, env):
+    monkeypatch.setattr(settings, "ENV", env)
+    with pytest.raises(DemoGuardError):
         ServiceFactory.check_demo_guard()
 
 
-def test_demo_guard_blocks_production_env():
-    """Demo guard should refuse startup when ENV != development and demo services active."""
-    with patch.dict(os.environ, {"ENV": "production"}, clear=False):
-        # Reset factory state
-        ServiceFactory._demo_areas.clear()
-        ServiceFactory._project_service = DemoProjectService()
-        ServiceFactory._demo_areas.add("project")
-        
-        with pytest.raises(DemoGuardError) as exc_info:
-            ServiceFactory.check_demo_guard()
-        
-        assert "Demo services active in non-development environment" in str(exc_info.value)
-        assert "project" in str(exc_info.value)
-
-
-def test_demo_guard_allows_production_when_no_demo_services():
-    """Demo guard should allow production when no demo services are active."""
-    with patch.dict(os.environ, {"ENV": "production"}, clear=False):
-        # Reset factory state - no demo services
-        ServiceFactory._demo_areas.clear()
-        ServiceFactory._project_service = None
-        
-        # Should not raise
-        ServiceFactory.check_demo_guard()
+def test_allows_production_with_real_services(monkeypatch):
+    monkeypatch.setattr(settings, "ENV", "production")
+    for area in AREAS:
+        getattr(ServiceFactory, f"set_{area}_service")(object())
+    ServiceFactory.check_demo_guard()

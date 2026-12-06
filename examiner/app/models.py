@@ -121,7 +121,7 @@ class User(Base):
     projects: Mapped[List["Project"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     documents: Mapped[List["Document"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     jobs: Mapped[List["Job"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
-    findings: Mapped[List["Finding"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    findings: Mapped[List["Finding"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     audit_logs: Mapped[List["AuditLog"]] = relationship(back_populates="actor", cascade="all, delete-orphan")
 
 
@@ -169,7 +169,7 @@ class Document(Base):
     owner: Mapped["User"] = relationship(back_populates="documents")
     sections: Mapped[List["Section"]] = relationship(back_populates="document", cascade="all, delete-orphan", order_by="Section.order")
     ledger_items: Mapped[List["LedgerItem"]] = relationship(back_populates="document", cascade="all, delete-orphan")
-    findings: Mapped[List["Finding"]] = relationship(back_populates="document", cascade="all, delete-orphan")
+    findings: Mapped[List["Finding"]] = relationship(back_populates="document", cascade="all, delete-orphan", foreign_keys="Finding.document_id")
     jobs: Mapped[List["Job"]] = relationship(back_populates="document", cascade="all, delete-orphan")
     reference_entries: Mapped[List["ReferenceEntry"]] = relationship(back_populates="document", cascade="all, delete-orphan")
     previous_version: Mapped[Optional["Document"]] = relationship(remote_side=[id], backref="next_version")
@@ -324,7 +324,7 @@ class Finding(Base):
     examiner_question: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(20), nullable=False)
     model: Mapped[str] = mapped_column(String(50), nullable=False)
-    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False, index=True)  # SHA-256(type + sorted quotes)
+    fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)  # SHA-256(type + sorted quotes)
     first_seen_document_id: Mapped[str] = mapped_column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
     resolved_in_document_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     user_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

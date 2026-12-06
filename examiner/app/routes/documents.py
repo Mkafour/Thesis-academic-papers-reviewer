@@ -14,7 +14,7 @@ templates = Jinja2Templates(directory="app/templates")
 
 
 @router.get("/documents/{document_id}/outline", response_class=HTMLResponse)
-async def outline_page(request: Request, document_id: int, user_id: int = Depends(require_user)):
+async def outline_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Outline page with correction fields and Run audit button."""
     demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
 
@@ -45,12 +45,11 @@ async def outline_page(request: Request, document_id: int, user_id: int = Depend
             "sections": sections,
         },
     )
-    set_csrf_cookie(response)
     return response
 
 
 @router.get("/documents/{document_id}/ledger", response_class=HTMLResponse)
-async def ledger_page(request: Request, document_id: int, user_id: int = Depends(require_user)):
+async def ledger_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Ledger page — extracted ledger items grouped by kind with spine at top."""
     demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
 
@@ -82,15 +81,14 @@ async def ledger_page(request: Request, document_id: int, user_id: int = Depends
             "ledger": ledger,
         },
     )
-    set_csrf_cookie(response)
     return response
 
 
 @router.post("/documents/{document_id}/outline", response_class=RedirectResponse)
 async def update_outline(
     request: Request,
-    document_id: int,
-    user_id: int = Depends(require_user),
+    document_id: str,
+    user_id: str = Depends(require_user),
 ):
     """Update outline with corrected section titles (demo - not persisted)."""
     # Validate CSRF
@@ -99,17 +97,19 @@ async def update_outline(
     if not validate_csrf_token(request, csrf_token):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
+    if not await ServiceFactory.document_service().get_document(user_id, document_id):
+        raise HTTPException(status_code=404, detail="Document not found")
+
     # In demo mode, just redirect back
     response = RedirectResponse(url=f"/documents/{document_id}/outline", status_code=303)
-    set_csrf_cookie(response)
     return response
 
 
 @router.post("/documents/{document_id}/analyze", response_class=RedirectResponse)
 async def start_analysis(
     request: Request,
-    document_id: int,
-    user_id: int = Depends(require_user),
+    document_id: str,
+    user_id: str = Depends(require_user),
 ):
     """Start audit analysis - creates job and redirects to progress page."""
     # Validate CSRF
@@ -117,6 +117,9 @@ async def start_analysis(
     csrf_token = form_data.get("csrf_token")
     if not validate_csrf_token(request, csrf_token):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
+
+    if not await ServiceFactory.document_service().get_document(user_id, document_id):
+        raise HTTPException(status_code=404, detail="Document not found")
 
     # Check quota
     quota_service = ServiceFactory.quota_service()
@@ -128,12 +131,11 @@ async def start_analysis(
     await quota_service.consume_quota(user_id)
 
     response = RedirectResponse(url=f"/documents/{document_id}/progress", status_code=303)
-    set_csrf_cookie(response)
     return response
 
 
 @router.get("/documents/{document_id}/progress", response_class=HTMLResponse)
-async def progress_page(request: Request, document_id: int, user_id: int = Depends(require_user)):
+async def progress_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Progress page with stage checklist and polling."""
     demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
 
@@ -154,7 +156,7 @@ async def progress_page(request: Request, document_id: int, user_id: int = Depen
     from app.demo.demo_data import get_state
     state = get_state(user_id)
     job = None
-    for j in state.jobs.values():
+    for j in reversed(list(state.jobs.values())):
         if j.document_id == document_id:
             job = j
             break
@@ -173,5 +175,4 @@ async def progress_page(request: Request, document_id: int, user_id: int = Depen
             "job_id": job.id,
         },
     )
-    set_csrf_cookie(response)
     return response

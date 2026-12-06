@@ -1,1 +1,9 @@
 .aider*
+.venv/
+__pycache__/
+*.pyc
+*.db
+.env
+.idea/
+.pytest_cache/
+storage/

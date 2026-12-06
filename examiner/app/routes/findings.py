@@ -13,10 +13,10 @@ router = APIRouter()
 @router.post("/findings/{finding_id}/action", response_class=RedirectResponse)
 async def finding_action(
     request: Request,
-    finding_id: int,
+    finding_id: str,
     status: str = Form(...),
     note: str = Form(""),
-    user_id: int = Depends(require_user),
+    user_id: str = Depends(require_user),
 ):
     """Update finding status (acknowledged, disputed, dismissed)."""
     # Validate CSRF
