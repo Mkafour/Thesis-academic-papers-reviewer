@@ -1,113 +1,170 @@
-# Phase UI-1: Typed view models (Pydantic) for templates — never ORM objects
-from __future__ import annotations
+"""
+Typed view models (Pydantic) for template rendering.
 
-from pydantic import BaseModel, ConfigDict
-from typing import Optional, List
+Templates receive ONLY these view models, never database models.
+All models use snake_case fields matching template variable names.
+"""
+
+from typing import Optional, List, Dict, Any, Literal
 from datetime import datetime
+from pydantic import BaseModel, Field, ConfigDict
+from uuid import UUID
 
 
 class UserView(BaseModel):
-    """Minimal user view for templates."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
+    """Current user for template context."""
+    id: str
     email: str
     display_name: str
+    is_demo: bool = False
+
+
+class DemoBannerView(BaseModel):
+    """Demo mode banner data."""
+    active: bool
+    user_id: str
+    message: str = "Demo mode — data is fictional and not persisted"
+
+
+class ProjectCreate(BaseModel):
+    """Form data for creating a project."""
+    title: str = Field(..., min_length=1, max_length=200)
+    level: Literal["MSc", "PhD"]
+    discipline: str = Field(..., min_length=1, max_length=100)
 
 
 class ProjectView(BaseModel):
-    """Project view for templates."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
+    """Project summary for list view."""
+    id: str
     title: str
-    level: str  # "MSc" | "PhD"
+    level: str
     discipline: str
-    created_at: datetime
-    document_count: int = 0
-
-
-class DocumentView(BaseModel):
-    """Document view for templates."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    project_id: int
-    version_no: int
-    status: str  # "uploaded" | "processing" | "ready" | "failed"
-    created_at: datetime
-    file_name: str
-
-
-class SectionView(BaseModel):
-    """Section view for outline/templates."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    document_id: int
-    parent_id: Optional[int]
-    kind: str  # "chapter" | "section" | "subsection"
-    title: str
-    order: int
-    stable_key: str
-    page_start: Optional[int] = None
-    page_end: Optional[int] = None
-
-
-class JobStatusView(BaseModel):
-    """Job status view for progress polling."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    document_id: int
-    type: str
-    status: str  # "queued" | "running" | "completed" | "failed"
-    stage: str
-    stage_progress: dict
-    attempts: int
-    error_code: Optional[str] = None
+    document_count: int
+    latest_version: int
+    latest_status: Optional[str]
     created_at: datetime
     updated_at: datetime
 
 
-class FindingView(BaseModel):
-    """Finding view for report/templates."""
-    model_config = ConfigDict(from_attributes=True)
+class ProjectDetailView(BaseModel):
+    """Project with version history for detail view."""
+    id: str
+    title: str
+    level: str
+    discipline: str
+    versions: List[Dict[str, Any]]
+    created_at: datetime
+    updated_at: datetime
 
-    id: int
-    document_id: int
+
+class DocumentView(BaseModel):
+    """Document summary."""
+    id: str
+    project_id: str
+    version_no: int
+    status: str
+    images_not_analysed: int
+    equations_not_analysed: int
+    text_char_count: int
+    created_at: datetime
+    completed_at: Optional[datetime] = None
+
+
+class SectionView(BaseModel):
+    """Section for outline view."""
+    id: str
+    parent_id: Optional[str]
+    kind: str
+    title: str
+    order: int
+    stable_key: str
+    page_start: Optional[int]
+    page_end: Optional[int]
+    has_text: bool
+
+
+class OutlineView(BaseModel):
+    """Full document outline."""
+    document_id: str
+    document_title: str
+    sections: List[SectionView]
+
+
+class LedgerItemView(BaseModel):
+    """Single ledger item for display."""
+    id: str
+    kind: str
+    label: str
+    normalised_value: str
+    section_id: str
+    extractor_version: str
+
+
+class SpineView(BaseModel):
+    """Compact spine summary from ledger."""
+    objectives: List[str] = []
+    research_questions: List[str] = []
+    hypotheses: List[str] = []
+    design: Optional[str] = None
+    sampling: Optional[str] = None
+    sample_size: Optional[str] = None
+    analysis_method: Optional[str] = None
+    key_findings: List[str] = []
+    key_claims: List[str] = []
+    recommendations: List[str] = []
+    theories: List[str] = []
+    limitations: List[str] = []
+
+
+class LedgerView(BaseModel):
+    """Full ledger page data."""
+    document_id: str
+    spine: SpineView
+    items_by_kind: Dict[str, List[LedgerItemView]]
+
+
+class JobStatusView(BaseModel):
+    """Job status for progress polling."""
+    id: str
+    status: str  # queued, running, completed, failed
+    stage_progress: Dict[str, str] = {}
+    section_progress_current: int = 0
+    section_progress_total: int = 0
+    queue_position: Optional[int] = None
+    estimated_wait_seconds: Optional[int] = None
+    error_code: Optional[str] = None
+
+
+class AnalyzeRequest(BaseModel):
+    """Request to start analysis."""
+    prompt_version: Optional[str] = None
+
+
+class FindingView(BaseModel):
+    """Finding for report display."""
+    id: str
     category: str
     type: str
-    severity: str  # "high" | "medium" | "low"
+    severity: str
     confidence: float
-    status: str  # "open" | "acknowledged" | "disputed" | "dismissed"
+    status: str
     explanation: str
-    evidence: List[dict]  # [{"section_id": int, "quote": str}]
+    evidence: List[Dict[str, str]]
     examiner_question: str
-    prompt_version: str
-    model: str
-    fingerprint: str
-    first_seen_document_id: int
-    resolved_in_document_id: Optional[int] = None
     user_note: Optional[str] = None
 
 
 class ReportView(BaseModel):
-    """Report view with summary and findings."""
-    model_config = ConfigDict(from_attributes=True)
-
-    document_id: int
-    summary: dict  # {"high": int, "medium": int, "low": int, "reasons": List[str]}
+    """Full report page data."""
+    document_id: str
+    summary: Dict[str, int]
     findings: List[FindingView]
-    filters: dict  # {"category": str, "severity": str, "status": str}
-    is_preliminary: bool = False
+    filters: Dict[str, Any]
 
 
 class CompareView(BaseModel):
-    """Version compare view."""
-    model_config = ConfigDict(from_attributes=True)
-
-    project_id: int
+    """Version comparison data."""
+    project_id: str
     from_version: int
     to_version: int
     new_findings: List[FindingView]
@@ -115,53 +172,7 @@ class CompareView(BaseModel):
     resolved_findings: List[FindingView]
 
 
-class DemoBannerView(BaseModel):
-    """Demo banner view model."""
-    model_config = ConfigDict(from_attributes=True)
-
-    active: bool
-    message: str = "Demo mode — data is fictional and not saved"
-
-
-# ──────────────────────────────────────────────────────────────────────
-# NEW: Ledger view models (UI-5)
-# ──────────────────────────────────────────────────────────────────────
-
-class LedgerItemView(BaseModel):
-    """Single ledger item for the Ledger page."""
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    document_id: int
-    section_id: int
-    kind: str  # objective, research_question, hypothesis, design, sampling, sample_size, instrument, analysis_method, finding, claim, recommendation, theory, limitation
-    label: str  # stable label, e.g. "Objective 2", "RQ 1"
-    text: str  # extracted text
-    normalised_value: str  # normalised for comparison
-    canonical_value: Optional[str] = None  # canonical form if normalised differs
-    source_hash: str  # hash of source text for verification
-    extractor_version: str
-
-
-class SpineView(BaseModel):
-    """The 'spine' — compact summary assembled from ledger."""
-    model_config = ConfigDict(from_attributes=True)
-
-    research_questions: List[str]
-    objectives: List[str]
-    design: str
-    sampling: str
-    key_findings: List[str]
-    conclusions: List[str]
-    recommendations: List[str]
-    token_count: int
-
-
-class LedgerView(BaseModel):
-    """Full ledger view for the Ledger page."""
-    model_config = ConfigDict(from_attributes=True)
-
-    document_id: int
-    spine: SpineView
-    items_by_kind: dict  # kind -> List[LedgerItemView]
-    kinds_order: List[str]  # display order
+class FlashMessage(BaseModel):
+    """Flash message for templates."""
+    type: Literal["success", "error", "warning", "info"]
+    message: str
