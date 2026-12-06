@@ -1,96 +1,74 @@
 """
-Real database-backed project service.
+Real database-backed project service (B1).
 
-Uses ProjectRepository for all data access with ownership enforcement.
+Matches the ProjectService contract: user_id is passed on every call, and every
+query goes through ProjectRepository, which filters by owner_id. Another user's
+project is indistinguishable from a missing one (None / False), so routes return 404.
+
+Each call opens its own session from the injected factory and commits its own writes.
 """
+from __future__ import annotations
 
-from typing import List, Optional
-from datetime import datetime
+from typing import Callable, List, Optional
 
 from sqlalchemy.orm import Session
 
-from app.services.contracts import ProjectService
-from app.schemas import ProjectView, ProjectDetailView, ProjectCreate
+from app.models import Project, ProjectLevel
 from app.repositories.projects import ProjectRepository
-from app.models import Project, Document, DocumentStatus
+from app.schemas import ProjectView
+
+SessionFactory = Callable[[], Session]
 
 
-class RealProjectService(ProjectService):
-    """Real database-backed project service."""
+class RealProjectService:
+    def __init__(self, session_factory: SessionFactory):
+        self._session_factory = session_factory
 
-    def __init__(self, db: Session, user_id: str):
-        self.db = db
-        self.user_id = user_id
-        self.repo = ProjectRepository(db, user_id)
+    async def list_projects(self, user_id: str) -> List[ProjectView]:
+        with self._session_factory() as db:
+            projects = ProjectRepository(db, user_id).list_with_stats()
+            return [self._to_view(p) for p in projects]
 
-    async def list_projects(self) -> List[ProjectView]:
-        projects = self.repo.list_with_stats()
-        return [self._to_view(p) for p in projects]
+    async def get_project(self, user_id: str, project_id: str) -> Optional[ProjectView]:
+        with self._session_factory() as db:
+            project = ProjectRepository(db, user_id).get_with_document_counts(project_id)
+            return self._to_view(project) if project else None
 
-    async def get_project(self, project_id: str) -> Optional[ProjectDetailView]:
-        project = self.repo.get_with_document_counts(project_id)
-        if not project:
-            return None
-        return self._to_detail_view(project)
+    async def create_project(self, user_id: str, title: str, level: str, discipline: str) -> ProjectView:
+        with self._session_factory() as db:
+            project = Project(
+                owner_id=user_id,
+                title=title,
+                level=ProjectLevel(level),  # ValueError for anything but "MSc" / "PhD"
+                discipline=discipline,
+            )
+            db.add(project)
+            db.commit()
+            db.refresh(project)
+            return self._to_view(project)
 
-    async def create_project(self, data: ProjectCreate) -> ProjectView:
-        project = Project(
-            title=data.title,
-            level=data.level,
-            discipline=data.discipline,
-            owner_id=self.user_id,
-        )
-        self.db.add(project)
-        self.db.flush()
-        return self._to_view(project)
+    async def delete_project(self, user_id: str, project_id: str) -> bool:
+        with self._session_factory() as db:
+            repo = ProjectRepository(db, user_id)
+            project = repo.get(project_id)
+            if project is None:
+                return False
+            db.delete(project)  # ORM cascade removes documents, sections, findings, jobs
+            db.commit()
+            return True
 
-    async def delete_project(self, project_id: str) -> bool:
-        project = self.repo.get(project_id)
-        if not project:
-            return False
-        self.db.delete(project)
-        self.db.flush()
-        return True
-
-    def _to_view(self, project: Project) -> ProjectView:
-        # Count documents and get latest version/status
-        doc_count = len(project.documents)
-        latest_version = 0
-        latest_status = None
-        if project.documents:
-            latest_doc = max(project.documents, key=lambda d: d.version_no)
-            latest_version = latest_doc.version_no
-            latest_status = latest_doc.status.value if latest_doc.status else None
-
+    @staticmethod
+    def _to_view(project: Project) -> ProjectView:
+        docs = list(project.documents)
+        latest = max(docs, key=lambda d: d.version_no) if docs else None
         return ProjectView(
             id=project.id,
             title=project.title,
-            level=project.level.value if project.level else "MSc",
+            level=project.level.value,
             discipline=project.discipline,
-            document_count=doc_count,
-            latest_version=latest_version,
-            latest_status=latest_status,
-            created_at=project.created_at,
-            updated_at=project.updated_at,
-        )
-
-    def _to_detail_view(self, project: Project) -> ProjectDetailView:
-        versions = []
-        for doc in sorted(project.documents, key=lambda d: d.version_no, reverse=True):
-            versions.append({
-                "version_no": doc.version_no,
-                "status": doc.status.value if doc.status else "unknown",
-                "created_at": doc.created_at,
-                "completed_at": doc.completed_at,
-                "document_id": doc.id,
-            })
-
-        return ProjectDetailView(
-            id=project.id,
-            title=project.title,
-            level=project.level.value if project.level else "MSc",
-            discipline=project.discipline,
-            versions=versions,
+            document_count=len(docs),
+            latest_version=latest.version_no if latest else 0,
+            latest_status=latest.status.value if latest else None,
             created_at=project.created_at,
             updated_at=project.updated_at,
         )

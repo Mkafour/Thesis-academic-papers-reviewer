@@ -1,2 +1,0 @@
-cd examiner
-python -c "from app.services.project_service import RealProjectService; from app.services.document_service import RealDocumentService; print('Imports OK')"

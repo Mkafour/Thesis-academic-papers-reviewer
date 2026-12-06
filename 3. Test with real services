@@ -1,1 +1,0 @@
-USE_DEMO_SERVICES=false uvicorn app.main:app --reload
