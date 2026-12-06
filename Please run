@@ -1,1 +1,0 @@
-cd examiner && pytest tests/security/ -v
