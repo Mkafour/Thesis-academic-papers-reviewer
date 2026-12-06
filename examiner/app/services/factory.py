@@ -37,6 +37,11 @@ class ServiceFactory:
         """
         Called at startup. If ENV != development and any demo service is active, refuse to start.
         """
+        # Services are created lazily, so resolve them all before checking
+        for area in ("project", "document", "analysis", "report",
+                     "compare", "quota", "retention"):
+            getattr(cls, f"{area}_service")()
+
         if not settings.is_development and cls._demo_areas:
             raise DemoGuardError(
                 f"Demo services active in non-development environment: {sorted(cls._demo_areas)}. "
