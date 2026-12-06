@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     ENV: str = Field(default="development", description="Environment: development, staging, production")
 
     # Security
+    USE_REAL_SERVICES: bool = Field(default=False, description="Use database-backed project and document services (B1)")
     SECRET_KEY: str = Field(..., description="Secret key for signing session cookies (min 32 chars)")
 
     # Database

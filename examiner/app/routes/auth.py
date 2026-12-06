@@ -50,6 +50,13 @@ async def dev_login(request: Request, user_id: str = Form(...), csrf_token: str 
     if user_id not in DEMO_USERS:
         raise HTTPException(status_code=400, detail="Invalid user")
 
+    if settings.USE_REAL_SERVICES:
+        from app.db import SessionLocal
+        from app.models import User
+        with SessionLocal() as db:
+            if db.get(User, user_id) is None:
+                raise HTTPException(status_code=503, detail="Demo users are not in the database. Run: python -m app.seed_demo_users")
+
     response = RedirectResponse(url="/projects", status_code=303)
     set_session_cookie(response, user_id)
     return response

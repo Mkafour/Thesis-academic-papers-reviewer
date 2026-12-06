@@ -175,3 +175,14 @@ class DocumentRepository(BaseRepository[Document]):
             Job.queued_at < job.queued_at
         )
         return self.db.execute(stmt).scalar_one() + 1
+
+    def get_latest_job(self, document_id: str) -> Optional[Job]:
+        """Most recently queued audit job for a document (ownership verified via document)."""
+        if self.get(document_id) is None:
+            return None
+        stmt = (
+            select(Job)
+            .where(Job.document_id == document_id, Job.type == JobType.AUDIT)
+            .order_by(Job.queued_at.desc())
+        )
+        return self.db.execute(stmt).scalars().first()

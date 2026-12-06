@@ -197,3 +197,13 @@ async def test_deleting_the_project_removes_its_documents_and_sections(session_f
     with session_factory() as db:
         for model in (Document, Section):
             assert db.execute(select(func.count()).select_from(model)).scalar_one() == 0
+
+
+@pytest.mark.asyncio
+async def test_latest_job_is_owner_only(service, session_factory):
+    pid = make_project(session_factory, ALICE)
+    doc = await service.create_document(ALICE, pid, "a.docx")
+    assert await service.get_latest_job(ALICE, doc.id) is None
+    job = await service.start_analysis(ALICE, doc.id)
+    assert (await service.get_latest_job(ALICE, doc.id)).id == job.id
+    assert await service.get_latest_job(BOB, doc.id) is None

@@ -112,6 +112,12 @@ class RealDocumentService:
                 return None
             return self._job_view(job, DocumentRepository(db, user_id).get_queue_position(job.id))
 
+    async def get_latest_job(self, user_id: str, document_id: str) -> Optional[JobStatusView]:
+        with self._session_factory() as db:
+            repo = DocumentRepository(db, user_id)
+            job = repo.get_latest_job(document_id)
+            return self._job_view(job, repo.get_queue_position(job.id)) if job else None
+
     async def get_ledger(self, user_id: str, document_id: str) -> Optional[LedgerView]:
         with self._session_factory() as db:
             doc = DocumentRepository(db, user_id).get_with_sections_and_ledger(document_id)

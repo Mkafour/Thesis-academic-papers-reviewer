@@ -146,6 +146,13 @@ class DemoDocumentService:
 
         return job
 
+    async def get_latest_job(self, user_id: str, document_id: str) -> Optional[JobStatusView]:
+        state = get_state(user_id)
+        for job in reversed(list(state.jobs.values())):
+            if job.document_id == document_id:
+                return job
+        return None
+
     async def get_job_status(self, user_id: str, job_id: str) -> Optional[JobStatusView]:
         state = get_state(user_id)
         return state.jobs.get(job_id)

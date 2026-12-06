@@ -1,5 +1,7 @@
-# Phase UI-3: JSON job status for progress polling (GET /jobs/{id}/status)
+# Phase UI-3 / B1: JSON job status for progress polling (GET /jobs/{id}/status)
 from __future__ import annotations
+
+from datetime import datetime
 
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -9,70 +11,49 @@ from app.services.factory import ServiceFactory
 
 router = APIRouter()
 
+DEMO_STAGES = ["ingest", "segment", "extract_ledger", "rule_checks", "cross_check", "verify", "assemble_report"]
+
+
+def _simulate_demo_progress(user_id: str, job_id: str):
+    """Demo only: fake time-based progress for a job held in the demo state. None if it isn't one."""
+    from app.demo.demo_data import get_state
+
+    job_obj = get_state(user_id).jobs.get(job_id)
+    if job_obj is None or job_obj.status != "queued":
+        return None
+
+    elapsed = (datetime.now() - job_obj.created_at).total_seconds()
+    stage_index = min(int(elapsed / 10), len(DEMO_STAGES))  # each stage ~10 s in the demo
+
+    stage_progress = {}
+    for i, stage in enumerate(DEMO_STAGES):
+        stage_progress[stage] = "completed" if i < stage_index else "running" if i == stage_index else "pending"
+
+    return {
+        "id": job_obj.id,
+        "document_id": job_obj.document_id,
+        "type": job_obj.type,
+        "status": "running" if stage_index < len(DEMO_STAGES) else "completed",
+        "stage": DEMO_STAGES[stage_index] if stage_index < len(DEMO_STAGES) else "Done",
+        "stage_progress": stage_progress,
+        "attempts": job_obj.attempts,
+        "error_code": job_obj.error_code,
+        "created_at": job_obj.created_at.isoformat(),
+        "updated_at": datetime.now().isoformat(),
+    }
+
 
 @router.get("/jobs/{job_id}/status")
 async def job_status(request: Request, job_id: str, user_id: str = Depends(require_user)):
-    """Job status JSON for progress polling - demo implementation."""
+    """Job status JSON for progress polling. Owner only (404 otherwise)."""
     document_service = ServiceFactory.document_service()
     job = await document_service.get_job_status(user_id, job_id)
-    
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
-    
-    # In demo mode, simulate progress based on elapsed time
-    from datetime import datetime
-    from app.demo.demo_data import get_state
-    
-    state = get_state(user_id)
-    job_obj = state.jobs.get(job_id)
-    
-    if job_obj and job_obj.status == "queued":
-        # Simulate progression through stages based on time since creation
-        elapsed = (datetime.now() - job_obj.created_at).total_seconds()
-        
-        stages = [
-            "ingest", "segment", "extract_ledger", "rule_checks", 
-            "cross_check", "verify", "assemble_report"
-        ]
-        
-        # Each stage takes ~10 seconds in demo
-        stage_index = min(int(elapsed / 10), len(stages))
-        
-        stage_progress = {}
-        for i, stage in enumerate(stages):
-            if i < stage_index:
-                stage_progress[stage] = "completed"
-            elif i == stage_index:
-                stage_progress[stage] = "running"
-            else:
-                stage_progress[stage] = "pending"
-        
-        current_stage = stages[stage_index] if stage_index < len(stages) else "Done"
-        status = "running" if stage_index < len(stages) else "completed"
-        
-        return JSONResponse({
-            "id": job_obj.id,
-            "document_id": job_obj.document_id,
-            "type": job_obj.type,
-            "status": status,
-            "stage": current_stage,
-            "stage_progress": stage_progress,
-            "attempts": job_obj.attempts,
-            "error_code": job_obj.error_code,
-            "created_at": job_obj.created_at.isoformat(),
-            "updated_at": datetime.now().isoformat(),
-        })
-    
-    # Return actual job data for completed/failed jobs
-    return JSONResponse({
-        "id": job.id,
-        "document_id": job.document_id,
-        "type": job.type,
-        "status": job.status,
-        "stage": job.stage,
-        "stage_progress": job.stage_progress,
-        "attempts": job.attempts,
-        "error_code": job.error_code,
-        "created_at": job.created_at.isoformat() if hasattr(job.created_at, 'isoformat') else str(job.created_at),
-        "updated_at": job.updated_at.isoformat() if hasattr(job.updated_at, 'isoformat') else str(job.updated_at),
-    })
+
+    if "document" in ServiceFactory._demo_areas:  # demo mode: keep the simulated progress
+        simulated = _simulate_demo_progress(user_id, job_id)
+        if simulated is not None:
+            return JSONResponse(simulated)
+
+    return JSONResponse(job.model_dump(mode="json"))

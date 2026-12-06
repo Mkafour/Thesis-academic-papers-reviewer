@@ -28,6 +28,12 @@ async def lifespan(app: FastAPI):
     setup_logging()
     logger.info("Application starting", extra={"env": settings.ENV})
 
+    # B1: swap demo project/document services for database-backed ones when enabled
+    if settings.USE_REAL_SERVICES:
+        from app.services.wiring import use_real_services
+        use_real_services()
+        logger.info("Real project and document services enabled")
+
     # Demo guard: refuse to start if demo services active in non-development
     try:
         ServiceFactory.check_demo_guard()

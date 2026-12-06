@@ -152,14 +152,8 @@ async def progress_page(request: Request, document_id: str, user_id: str = Depen
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
 
-    # Get the latest job for this document
-    from app.demo.demo_data import get_state
-    state = get_state(user_id)
-    job = None
-    for j in reversed(list(state.jobs.values())):
-        if j.document_id == document_id:
-            job = j
-            break
+    # Latest job for this document, through the service (demo or real)
+    job = await document_service.get_latest_job(user_id, document_id)
 
     if not job:
         raise HTTPException(status_code=404, detail="No audit job found for this document")
