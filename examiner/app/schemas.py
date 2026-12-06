@@ -68,6 +68,7 @@ class DocumentView(BaseModel):
     text_char_count: int
     created_at: datetime
     completed_at: Optional[datetime] = None
+    file_name: str = ""
 
 
 class SectionView(BaseModel):

@@ -89,6 +89,7 @@ class DemoDocumentService:
             equations_not_analysed=0,
             text_char_count=0,
             created_at=datetime.now(),
+            file_name=file_name,
         )
         state.documents[document.id] = document
 

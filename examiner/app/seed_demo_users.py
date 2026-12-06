@@ -4,7 +4,7 @@ Run once after creating the database: python -m app.seed_demo_users
 """
 
 from sqlalchemy.orm import Session
-from app.db import engine, init_db
+from app.db import engine
 from app.models import User
 
 # Demo user UUIDs (must match DEMO_USERS in demo_data.py)
@@ -23,7 +23,7 @@ DEMO_USERS = [
 
 
 def seed_users():
-    init_db()  # Creates tables if not exist
+    # Tables come from Alembic: run `alembic upgrade head` before seeding.
     with Session(engine) as db:
         for u in DEMO_USERS:
             existing = db.get(User, u["id"])

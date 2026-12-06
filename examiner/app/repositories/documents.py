@@ -25,7 +25,7 @@ class DocumentRepository(BaseRepository[Document]):
         stmt = (
             self._base_query()
             .where(Document.id == document_id)
-            .options(selectinload(Document.sections).order_by(Section.order))
+            .options(selectinload(Document.sections))
         )
         return self.db.execute(stmt).unique().scalar_one_or_none()
 
@@ -35,7 +35,7 @@ class DocumentRepository(BaseRepository[Document]):
             self._base_query()
             .where(Document.id == document_id)
             .options(
-                selectinload(Document.sections).order_by(Section.order),
+                selectinload(Document.sections),
                 selectinload(Document.ledger_items)
             )
         )

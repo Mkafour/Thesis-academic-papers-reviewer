@@ -12,7 +12,7 @@ Key design decisions:
 - LLM calls table never stores prompts, document text, or model output (only metadata)
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum as PyEnum
 from typing import Optional, List
 from uuid import uuid4
@@ -25,6 +25,11 @@ from sqlalchemy.dialects.sqlite import BLOB
 from sqlalchemy.orm import Mapped, mapped_column, relationship, declarative_mixin
 
 from app.db import Base
+
+
+def _utcnow() -> datetime:
+    """Naive UTC with microseconds: consistent text format for SQLite timestamp comparisons."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class ProjectLevel(PyEnum):
@@ -154,6 +159,7 @@ class Document(Base):
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False, default="", server_default="")
     storage_key: Mapped[str] = mapped_column(String(36), unique=True, nullable=False, index=True)  # UUID filename in storage
     file_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)  # SHA-256 of original file
     previous_version_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -386,7 +392,7 @@ class Job(Base):
     owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.QUEUED, nullable=False, index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    queued_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False)
+    queued_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     heartbeat_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     locked_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
