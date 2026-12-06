@@ -1,165 +1,104 @@
-# Phase UI-1: Chooses demo or real implementation per area; enforces demo guard
-from __future__ import annotations
+"""
+Service factory with demo guard.
 
+Chooses between demo and real service implementations based on ENV.
+Refuses to start if demo services are active in non-development environments.
+"""
+
+import os
 from typing import Optional
+
+from sqlalchemy.orm import Session
+
 from app.config import settings
 from app.services.contracts import (
-    ProjectService, DocumentService, AnalysisService,
-    ReportService, CompareService, QuotaService, RetentionService
+    ProjectService, DocumentService, AnalysisService, ReportService,
+    CompareService, QuotaService, RetentionService
 )
-
-
-class DemoGuardError(RuntimeError):
-    """Raised when demo services are active in non-development environment."""
-    pass
+from app.demo.demo_services import (
+    DemoProjectService, DemoDocumentService, DemoAnalysisService,
+    DemoReportService, DemoCompareService, DemoQuotaService, DemoRetentionService
+)
+from app.services.project_service import RealProjectService
+from app.services.document_service import RealDocumentService
 
 
 class ServiceFactory:
     """
-    Central factory for service instances.
-    In UI phases, returns demo implementations.
-    In backend phases, swapped for real implementations one area at a time.
+    Factory for creating service instances.
+
+    In development: can use demo or real services (controlled by USE_DEMO_SERVICES env var).
+    In production: ONLY real services allowed; startup fails if demo services requested.
     """
 
-    _project_service: Optional[ProjectService] = None
-    _document_service: Optional[DocumentService] = None
-    _analysis_service: Optional[AnalysisService] = None
-    _report_service: Optional[ReportService] = None
-    _compare_service: Optional[CompareService] = None
-    _quota_service: Optional[QuotaService] = None
-    _retention_service: Optional[RetentionService] = None
+    def __init__(self, db: Optional[Session] = None, user_id: Optional[str] = None):
+        self.db = db
+        self.user_id = user_id
+        self._use_demo = self._determine_demo_mode()
 
-    # Track which areas are using demo implementations
-    _demo_areas: set[str] = set()
+    def _determine_demo_mode(self) -> bool:
+        """Determine if demo services should be used."""
+        # Explicit env var override
+        use_demo_env = os.getenv("USE_DEMO_SERVICES", "").lower()
+        if use_demo_env in ("true", "1", "yes"):
+            if not settings.is_development:
+                raise RuntimeError(
+                    "DEMO GUARD: USE_DEMO_SERVICES=true but ENV is not 'development'. "
+                    "Demo services are forbidden in non-development environments."
+                )
+            return True
 
-    @classmethod
-    def check_demo_guard(cls) -> None:
-        """
-        Called at startup. If ENV != development and any demo service is active, refuse to start.
-        """
-        # Services are created lazily, so resolve them all before checking
-        for area in ("project", "document", "analysis", "report",
-                     "compare", "quota", "retention"):
-            getattr(cls, f"{area}_service")()
+        # Default: demo in development, real otherwise
+        if settings.is_development:
+            return True
 
-        if not settings.is_development and cls._demo_areas:
-            raise DemoGuardError(
-                f"Demo services active in non-development environment: {sorted(cls._demo_areas)}. "
-                "Set ENV=development or replace demo services with real implementations."
-            )
+        return False
 
-    @classmethod
-    def _mark_demo(cls, area: str) -> None:
-        cls._demo_areas.add(area)
+    @property
+    def use_demo(self) -> bool:
+        return self._use_demo
 
-    @classmethod
-    def _mark_real(cls, area: str) -> None:
-        cls._demo_areas.discard(area)
+    def get_project_service(self) -> ProjectService:
+        if self._use_demo:
+            return DemoProjectService(self.user_id or "demo-user")
+        if not self.db or not self.user_id:
+            raise RuntimeError("Real ProjectService requires database session and user_id")
+        return RealProjectService(self.db, self.user_id)
 
-    # --- Project Service ---
-    @classmethod
-    def project_service(cls) -> ProjectService:
-        if cls._project_service is None:
-            from app.demo.demo_services import DemoProjectService
-            cls._project_service = DemoProjectService()
-            cls._mark_demo("project")
-        return cls._project_service
+    def get_document_service(self) -> DocumentService:
+        if self._use_demo:
+            return DemoDocumentService(self.user_id or "demo-user")
+        if not self.db or not self.user_id:
+            raise RuntimeError("Real DocumentService requires database session and user_id")
+        return RealDocumentService(self.db, self.user_id)
 
-    @classmethod
-    def set_project_service(cls, service: ProjectService) -> None:
-        cls._project_service = service
-        cls._mark_real("project")
+    def get_analysis_service(self) -> AnalysisService:
+        if self._use_demo:
+            return DemoAnalysisService(self.user_id or "demo-user")
+        # Real analysis service will be implemented in B3
+        raise NotImplementedError("Real AnalysisService not yet implemented (B3)")
 
-    # --- Document Service ---
-    @classmethod
-    def document_service(cls) -> DocumentService:
-        if cls._document_service is None:
-            from app.demo.demo_services import DemoDocumentService
-            cls._document_service = DemoDocumentService()
-            cls._mark_demo("document")
-        return cls._document_service
+    def get_report_service(self) -> ReportService:
+        if self._use_demo:
+            return DemoReportService(self.user_id or "demo-user")
+        raise NotImplementedError("Real ReportService not yet implemented (B4)")
 
-    @classmethod
-    def set_document_service(cls, service: DocumentService) -> None:
-        cls._document_service = service
-        cls._mark_real("document")
+    def get_compare_service(self) -> CompareService:
+        if self._use_demo:
+            return DemoCompareService(self.user_id or "demo-user")
+        raise NotImplementedError("Real CompareService not yet implemented (B5)")
 
-    # --- Analysis Service ---
-    @classmethod
-    def analysis_service(cls) -> AnalysisService:
-        if cls._analysis_service is None:
-            from app.demo.demo_services import DemoAnalysisService
-            cls._analysis_service = DemoAnalysisService()
-            cls._mark_demo("analysis")
-        return cls._analysis_service
+    def get_quota_service(self) -> QuotaService:
+        if self._use_demo:
+            return DemoQuotaService(self.user_id or "demo-user")
+        raise NotImplementedError("Real QuotaService not yet implemented (B2)")
 
-    @classmethod
-    def set_analysis_service(cls, service: AnalysisService) -> None:
-        cls._analysis_service = service
-        cls._mark_real("analysis")
+    def get_retention_service(self) -> RetentionService:
+        if self._use_demo:
+            return DemoRetentionService(self.user_id or "demo-user")
+        raise NotImplementedError("Real RetentionService not yet implemented (B6)")
 
-    # --- Report Service ---
-    @classmethod
-    def report_service(cls) -> ReportService:
-        if cls._report_service is None:
-            from app.demo.demo_services import DemoReportService
-            cls._report_service = DemoReportService()
-            cls._mark_demo("report")
-        return cls._report_service
 
-    @classmethod
-    def set_report_service(cls, service: ReportService) -> None:
-        cls._report_service = service
-        cls._mark_real("report")
-
-    # --- Compare Service ---
-    @classmethod
-    def compare_service(cls) -> CompareService:
-        if cls._compare_service is None:
-            from app.demo.demo_services import DemoCompareService
-            cls._compare_service = DemoCompareService()
-            cls._mark_demo("compare")
-        return cls._compare_service
-
-    @classmethod
-    def set_compare_service(cls, service: CompareService) -> None:
-        cls._compare_service = service
-        cls._mark_real("compare")
-
-    # --- Quota Service ---
-    @classmethod
-    def quota_service(cls) -> QuotaService:
-        if cls._quota_service is None:
-            from app.demo.demo_services import DemoQuotaService
-            cls._quota_service = DemoQuotaService()
-            cls._mark_demo("quota")
-        return cls._quota_service
-
-    @classmethod
-    def set_quota_service(cls, service: QuotaService) -> None:
-        cls._quota_service = service
-        cls._mark_real("quota")
-
-    # --- Retention Service ---
-    @classmethod
-    def retention_service(cls) -> RetentionService:
-        if cls._retention_service is None:
-            from app.demo.demo_services import DemoRetentionService
-            cls._retention_service = DemoRetentionService()
-            cls._mark_demo("retention")
-        return cls._retention_service
-
-    @classmethod
-    def set_retention_service(cls, service: RetentionService) -> None:
-        cls._retention_service = service
-        cls._mark_real("retention")
-
-    @classmethod
-    def demo_banner_active(cls) -> bool:
-        """Returns True if any demo service is currently active."""
-        return bool(cls._demo_areas)
-
-    @classmethod
-    def demo_areas(cls) -> set[str]:
-        """Returns the set of areas currently using demo implementations."""
-        return cls._demo_areas.copy()
+def create_service_factory(db: Optional[Session] = None, user_id: Optional[str] = None) -> ServiceFactory:
+    """Create a service factory instance."""
+    return ServiceFactory(db, user_id)

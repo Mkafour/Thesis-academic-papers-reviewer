@@ -16,28 +16,28 @@ from app.config import settings
 
 
 # ──────────────────────────────────────────────────────────────────────
-# Signed cookie session (user_id only)
+# Signed cookie session (user_id only) — now UUID string
 # ──────────────────────────────────────────────────────────────────────
 SESSION_COOKIE_NAME = "examiner_session"
 SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14  # 14 days
 _signer = TimestampSigner(settings.SECRET_KEY)
 
 
-def create_session(user_id: int) -> str:
-    """Sign a session value containing only the user id."""
-    return _signer.sign(str(user_id).encode()).decode()
+def create_session(user_id: str) -> str:
+    """Sign a session value containing only the user id (UUID string)."""
+    return _signer.sign(user_id.encode()).decode()
 
 
-def decode_session(session_value: str) -> Optional[int]:
-    """Verify and decode a session value, returning user_id or None."""
+def decode_session(session_value: str) -> Optional[str]:
+    """Verify and decode a session value, returning user_id (UUID string) or None."""
     try:
         data = _signer.unsign(session_value.encode(), max_age=SESSION_MAX_AGE_SECONDS)
-        return int(data.decode())
+        return data.decode()
     except (BadSignature, SignatureExpired, ValueError):
         return None
 
 
-def get_current_user_id(request: Request) -> Optional[int]:
+def get_current_user_id(request: Request) -> Optional[str]:
     """Extract user_id from session cookie. Returns None if not authenticated."""
     session = request.cookies.get(SESSION_COOKIE_NAME)
     if not session:
@@ -45,7 +45,7 @@ def get_current_user_id(request: Request) -> Optional[int]:
     return decode_session(session)
 
 
-def require_user(request: Request) -> int:
+def require_user(request: Request) -> str:
     """Dependency that requires an authenticated user; raises 401 if missing."""
     user_id = get_current_user_id(request)
     if user_id is None:
@@ -53,7 +53,7 @@ def require_user(request: Request) -> int:
     return user_id
 
 
-def set_session_cookie(response: Response, user_id: int) -> None:
+def set_session_cookie(response: Response, user_id: str) -> None:
     """Set the signed session cookie on the response."""
     value = create_session(user_id)
     response.set_cookie(
@@ -78,7 +78,7 @@ def clear_session_cookie(response: Response) -> None:
 
 
 # ──────────────────────────────────────────────────────────────────────
-# CSRF protection (double-submit cookie pattern)
+# CSRF protection (double-submit cookie pattern, bound to session)
 # ──────────────────────────────────────────────────────────────────────
 CSRF_COOKIE_NAME = "examiner_csrf"
 CSRF_HEADER_NAME = "X-CSRF-Token"
