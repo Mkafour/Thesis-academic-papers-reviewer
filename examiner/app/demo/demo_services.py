@@ -74,7 +74,8 @@ class DemoDocumentService:
         state = get_state(user_id)
         return state.documents.get(document_id)
 
-    async def create_document(self, user_id: str, project_id: str, file_name: str) -> DocumentView:
+    async def create_document(self, user_id: str, project_id: str, file_name: str,
+        storage_key: str | None = None, file_hash: str | None = None) -> DocumentView:
         state = get_state(user_id)
         # Get next version number for this project
         existing_versions = [d.version_no for d in state.documents.values() if d.project_id == project_id]

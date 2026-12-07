@@ -77,3 +77,13 @@ def demo_document_service() -> DemoDocumentService:
 def demo_report_service() -> DemoReportService:
     """Get demo report service instance."""
     return ServiceFactory.report_service()
+
+
+import pytest as _pytest
+
+
+@_pytest.fixture(autouse=True)
+def _force_demo_services(monkeypatch):
+    """Unit and security tests run on demo data, even when the dev .env enables real services."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "USE_REAL_SERVICES", False, raising=False)

@@ -44,7 +44,8 @@ class RealDocumentService:
             doc = DocumentRepository(db, user_id).get(document_id)
             return self._document_view(doc) if doc else None
 
-    async def create_document(self, user_id: str, project_id: str, file_name: str) -> DocumentView:
+    async def create_document(self, user_id: str, project_id: str, file_name: str,
+        storage_key: str | None = None, file_hash: str | None = None) -> DocumentView:
         with self._session_factory() as db:
             if ProjectRepository(db, user_id).get(project_id) is None:
                 raise LookupError("Project not found")
@@ -55,8 +56,8 @@ class RealDocumentService:
                 owner_id=user_id,
                 version_no=repo.get_next_version_no(project_id),
                 file_name=file_name[:255],
-                storage_key=str(uuid4()),
-                file_hash=PLACEHOLDER_HASH,
+                storage_key=storage_key or str(uuid4()),
+                file_hash=file_hash or PLACEHOLDER_HASH,
                 previous_version_id=previous.id if previous else None,
                 status=DocumentStatus.UPLOADED,
             )

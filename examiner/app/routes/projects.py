@@ -8,6 +8,9 @@ from fastapi.templating import Jinja2Templates
 from app.security import require_user, set_csrf_cookie, validate_csrf_token
 from app.services.factory import ServiceFactory
 from app.schemas import DemoBannerView
+from app.upload_validation import UploadLimits, UploadRejected, accept_upload
+
+FORM_OVERHEAD_BYTES = 1024 * 1024  # multipart boundaries and the csrf field
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -102,27 +105,45 @@ async def upload_document(
     project_id: str,
     user_id: str = Depends(require_user),
 ):
-    """Upload a new document version (demo - just records filename)."""
-    # Validate CSRF
+    """Upload a new document version: size-checked, validated, stored under a random name, recorded."""
+    limits = UploadLimits.from_settings()
+    declared = request.headers.get("content-length", "")
+    if not declared.isdigit():
+        raise HTTPException(status_code=411, detail="Content-Length is required")
+    if int(declared) > limits.max_upload_bytes + FORM_OVERHEAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"The file is larger than {limits.max_upload_bytes // (1024 * 1024)} MB.",
+        )
+
     form_data = await request.form()
-    csrf_token = form_data.get("csrf_token")
-    if not validate_csrf_token(request, csrf_token):
+    if not validate_csrf_token(request, form_data.get("csrf_token")):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
-    # Get uploaded file
     file = form_data.get("file")
-    if not file or not hasattr(file, "filename") or not file.filename:
+    if not file or not hasattr(file, "read") or not file.filename:
         raise HTTPException(status_code=400, detail="No file uploaded")
 
     if not await ServiceFactory.project_service().get_project(user_id, project_id):
         raise HTTPException(status_code=404, detail="Project not found")
 
-    # In demo mode, just record the filename
-    document_service = ServiceFactory.document_service()
-    await document_service.create_document(user_id, project_id, file.filename)
+    try:
+        saved, display_name, _info = await accept_upload(file, file.filename)
+    except UploadRejected as exc:
+        raise HTTPException(status_code=413 if exc.code == "too_large" else 400, detail=exc.message)
 
-    response = RedirectResponse(url=f"/projects/{project_id}", status_code=303)
-    return response
+    if "document" in ServiceFactory._demo_areas:
+        saved.path.unlink(missing_ok=True)  # demo mode validates but keeps nothing
+    try:
+        await ServiceFactory.document_service().create_document(
+            user_id, project_id, display_name,
+            storage_key=saved.storage_key, file_hash=saved.sha256,
+        )
+    except BaseException:
+        saved.path.unlink(missing_ok=True)
+        raise
+
+    return RedirectResponse(url=f"/projects/{project_id}", status_code=303)
 
 
 @router.post("/projects/{project_id}/delete", response_class=RedirectResponse)

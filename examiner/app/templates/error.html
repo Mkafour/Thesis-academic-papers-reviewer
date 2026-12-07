@@ -8,6 +8,9 @@
     <div class="container">
         <h1 id="error-heading">Error {{ status_code }}</h1>
         <p class="error-message">{{ message }}</p>
+        {% if status_code == 403 %}
+        <p>This page was probably out of date, for example after signing in as someone else in another tab. Go back, reload the page and try again.</p>
+        {% endif %}
         <nav class="error-actions">
             <a href="/" class="button button-primary">Go home</a>
             {% if request.state.current_user %}

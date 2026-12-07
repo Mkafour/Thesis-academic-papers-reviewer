@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     ENV: str = Field(default="development", description="Environment: development, staging, production")
 
     # Security
+    MAX_UPLOAD_MB: int = Field(default=20, description="Largest accepted upload, in MB")
+    MAX_EXTRACTED_MB: int = Field(default=200, description="Zip-bomb cap: total uncompressed size, in MB")
+    MAX_WORDS: int = Field(default=120000, description="Longest accepted document, in words")
     USE_REAL_SERVICES: bool = Field(default=False, description="Use database-backed project and document services (B1)")
     SECRET_KEY: str = Field(..., description="Secret key for signing session cookies (min 32 chars)")
 

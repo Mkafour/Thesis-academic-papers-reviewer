@@ -8,7 +8,11 @@
     <div class="container">
         <h1 id="hero-heading">Examiner</h1>
         <p class="slogan">We don't write your dissertation. We help you defend it.</p>
+        {% if request.state.current_user %}
+        <a href="/projects" class="button button-primary button-lg">Go to your projects</a>
+        {% else %}
         <a href="/login" class="button button-primary button-lg">Sign in to start</a>
+        {% endif %}
     </div>
 </section>
 
