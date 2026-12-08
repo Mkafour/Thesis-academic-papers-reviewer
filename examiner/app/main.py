@@ -47,8 +47,16 @@ async def lifespan(app: FastAPI):
         from app.services.parsing import recover_unparsed
         recovery = asyncio.create_task(recover_unparsed())
 
+    worker_task = None
+    if settings.USE_REAL_SERVICES and getattr(settings, "ENABLE_WORKER", False):
+        from app.pipeline.worker import start_worker
+        worker_task = start_worker()
+        logger.info("Audit worker started")
+
     yield
 
+    if worker_task is not None:
+        worker_task.cancel()
     if recovery is not None and not recovery.done():
         recovery.cancel()
 

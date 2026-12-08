@@ -67,6 +67,7 @@ class Settings(BaseSettings):
 
     # Job worker settings
     JOB_POLL_INTERVAL_SECONDS: int = Field(default=5, description="Worker poll interval in seconds")
+    ENABLE_WORKER: bool = False
     MAX_CONCURRENT_JOBS: int = Field(default=1, description="Max concurrent jobs per worker")
 
     # LLM
@@ -114,7 +115,7 @@ class Settings(BaseSettings):
     @field_validator("LLM_PROVIDER")
     @classmethod
     def validate_llm_provider(cls, v: str) -> str:
-        allowed = {"openai", "anthropic", "ollama"}
+        allowed = {"openai", "anthropic", "ollama", "mock"}
         if v not in allowed:
             raise ValueError(f"LLM_PROVIDER must be one of {allowed}")
         return v
