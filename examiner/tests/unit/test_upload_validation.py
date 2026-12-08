@@ -266,3 +266,25 @@ async def test_rejected_upload_is_deleted_from_storage(tmp_path):
         await accept_upload(FakeUpload(bad), "macro.docx", tmp_path / "store", LIMITS)
     assert exc.value.code == "macro"
     assert list((tmp_path / "store").iterdir()) == []
+
+
+# ---- attached templates: local Word paths are normal, remote ones are not ---
+
+@pytest.mark.parametrize("target", [
+    "Normal.dotm",
+    "file:///C:\\Users\\me\\AppData\\Roaming\\Microsoft\\Templates\\Normal.dotm",
+    "C:\\Users\\me\\Normal.dotm",
+    "/Users/me/Library/Normal.dotm",
+])
+def test_local_attached_template_is_allowed(tmp_path, target):
+    r = rels((f"{REL_NS}/attachedTemplate", target, True))
+    validate_docx(build(tmp_path / "a.docx", extra={"word/_rels/document.xml.rels": r}), LIMITS)
+
+
+@pytest.mark.parametrize("target", [
+    "https://evil.example/t.dotm", "http://evil.example/t.dotm", "ftp://evil.example/t",
+    "\\\\evil\\share\\t.dotm", "file://evil/share/t.dotm", "//evil/share/t.dotm",
+])
+def test_remote_attached_template_is_rejected(tmp_path, target):
+    r = rels((f"{REL_NS}/attachedTemplate", target, True))
+    rejected(build(tmp_path / "a.docx", extra={"word/_rels/document.xml.rels": r}), "external_link")

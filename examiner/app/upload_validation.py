@@ -26,6 +26,13 @@ from defusedxml.common import DefusedXmlException
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 HYPERLINK_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
+ATTACHED_TEMPLATE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate"
+_LOCAL_TEMPLATE_RE = re.compile(r"^(file:///)?([A-Za-z]:[\\/]|/(Users|Volumes|home)/)|^[^:/\\]+$")
+
+
+def _is_local_target(target: str) -> bool:
+    """Word records the path of the author's own template (Normal.dotm). Remote and network targets stay rejected."""
+    return bool(_LOCAL_TEMPLATE_RE.match(target.strip()))
 OLE2_MAGIC = bytes.fromhex("D0CF11E0A1B11AE1")  # legacy .doc
 ZIP_MAGIC = b"PK\x03\x04"
 REQUIRED_PARTS = ("[Content_Types].xml", "word/document.xml")
@@ -188,6 +195,8 @@ def _check_xml_parts(zf: zipfile.ZipFile, infos, limits: UploadLimits) -> None:
             for rel in root.iter():
                 if rel.tag.endswith("Relationship") and rel.get("TargetMode") == "External" \
                         and rel.get("Type") != HYPERLINK_REL:
+                    if rel.get("Type") == ATTACHED_TEMPLATE_REL and _is_local_target(rel.get("Target", "")):
+                        continue  # we never fetch it, and Word writes this into many real documents
                     raise UploadRejected("external_link", "Documents that load external content are not accepted.")
         elif name == "word/document.xml":
             _check_document_xml(_parse(_read_member(zf, info, limits)))

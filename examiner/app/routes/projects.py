@@ -1,7 +1,7 @@
 # Phase UI-2: Project list, create, detail, delete
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, Depends, Form, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Request, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
@@ -103,6 +103,7 @@ async def project_detail(request: Request, project_id: str, user_id: str = Depen
 async def upload_document(
     request: Request,
     project_id: str,
+    background_tasks: BackgroundTasks,
     user_id: str = Depends(require_user),
 ):
     """Upload a new document version: size-checked, validated, stored under a random name, recorded."""
@@ -132,16 +133,21 @@ async def upload_document(
     except UploadRejected as exc:
         raise HTTPException(status_code=413 if exc.code == "too_large" else 400, detail=exc.message)
 
+    document_service = ServiceFactory.document_service()  # resolved lazily: check demo status after
     if "document" in ServiceFactory._demo_areas:
         saved.path.unlink(missing_ok=True)  # demo mode validates but keeps nothing
     try:
-        await ServiceFactory.document_service().create_document(
+        document = await document_service.create_document(
             user_id, project_id, display_name,
             storage_key=saved.storage_key, file_hash=saved.sha256,
         )
     except BaseException:
         saved.path.unlink(missing_ok=True)
         raise
+
+    if "document" not in ServiceFactory._demo_areas:
+        from app.services.parsing import parse_document
+        background_tasks.add_task(parse_document, document.id)  # runs after the response is sent
 
     return RedirectResponse(url=f"/projects/{project_id}", status_code=303)
 

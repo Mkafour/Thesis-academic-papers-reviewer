@@ -87,3 +87,13 @@ def _force_demo_services(monkeypatch):
     """Unit and security tests run on demo data, even when the dev .env enables real services."""
     from app.config import settings
     monkeypatch.setattr(settings, "USE_REAL_SERVICES", False, raising=False)
+
+
+@_pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """The limiter is a process-wide global; without this, tests starve each other with 429s."""
+    from app.rate_limit import rate_limiter
+    for value in vars(rate_limiter).values():
+        if isinstance(value, dict):
+            value.clear()
+    yield

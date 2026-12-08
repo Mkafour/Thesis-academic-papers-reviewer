@@ -41,7 +41,16 @@ async def lifespan(app: FastAPI):
         logger.critical("Demo guard failed", extra={"error": str(e)})
         raise
 
+    recovery = None
+    if settings.USE_REAL_SERVICES:
+        import asyncio
+        from app.services.parsing import recover_unparsed
+        recovery = asyncio.create_task(recover_unparsed())
+
     yield
+
+    if recovery is not None and not recovery.done():
+        recovery.cancel()
 
     # Shutdown
     logger.info("Application shutting down")

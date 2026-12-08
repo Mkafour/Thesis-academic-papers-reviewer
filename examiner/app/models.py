@@ -167,6 +167,7 @@ class Document(Base):
     images_not_analysed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     equations_not_analysed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     text_char_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    parse_error_code: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # why parsing failed
     created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 

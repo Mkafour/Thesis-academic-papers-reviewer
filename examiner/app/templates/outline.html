@@ -18,7 +18,6 @@
 <!-- Outline tree -->
 <form action="/documents/{{ document.id }}/outline" method="post" class="outline-tree">
     {{ csrf_input() }}
-    <input type="hidden" name="document_id" value="{{ document.id }}">
     
     {% macro render_section(section, all_sections, depth=0) %}
     <div class="outline-item" data-section-id="{{ section.id }}">
@@ -28,11 +27,7 @@
             </span>
             <span class="outline-kind">{{ section.kind|capitalize }}</span>
             <div class="outline-title" style="flex: 1;">
-                <input type="text" name="section_{{ section.id }}_title" value="{{ section.title }}" aria-label="Section title">
-                <input type="hidden" name="section_{{ section.id }}_id" value="{{ section.id }}">
-                <input type="hidden" name="section_{{ section.id }}_kind" value="{{ section.kind }}">
-                <input type="hidden" name="section_{{ section.id }}_order" value="{{ section.order }}">
-                <input type="hidden" name="section_{{ section.id }}_parent" value="{{ section.parent_id or '' }}">
+                <input type="text" name="section_{{ section.id }}_title" value="{{ section.title }}" aria-label="Section title" maxlength="500">
             </div>
             <div class="outline-pages">
                 {% if section.page_start and section.page_end %}
@@ -65,6 +60,7 @@
         <div class="run-audit-info">
             <strong>Ready to audit?</strong> The pipeline will check objectives, methods, claims, citations, and more.
         </div>
+        <button type="submit" class="button button-ghost button-lg">Save corrections</button>
         <button type="submit" formaction="/documents/{{ document.id }}/analyze" class="button button-primary button-lg" name="run_audit" value="1">
             Run audit
         </button>
