@@ -4,6 +4,101 @@
 {% block title %}{{ project.title }} — Examiner{% endblock %}
 
 {% block content %}
+{% set parse_reasons = {
+    "too_short": "There is too little text to audit. Is the file made of scanned images?",
+    "too_long": "The document is longer than the allowed length.",
+    "too_many_sections": "The document has too many headings to outline. Check that body text is not styled as a heading.",
+    "corrupt": "The file is damaged or is not a valid Word document. Open it in Word and save a fresh copy.",
+    "unsafe_xml": "The file contains content we cannot process safely.",
+    "file_missing": "The uploaded file could not be found. Please upload it again.",
+    "parse_failed": "Something went wrong reading this file. Please try again with a fresh copy."
+} %}
+{% set upload_messages = {
+    "no_file": "Please choose a file to upload.",
+    "empty": "The file is empty. Check that you picked the right file.",
+    "too_large": "The file is larger than " ~ max_upload_mb ~ " MB. In Word, select a picture, choose Picture Format, then Compress Pictures, and save a smaller copy.",
+    "not_docx": "That is not a Word .docx file. In Word choose File, Save As, then Word Document (.docx). PDFs and older .doc files are not supported yet.",
+    "macro": "This file contains macros, which we do not accept. In Word choose File, Save As, then Word Document (.docx), not .docm, and upload that copy.",
+    "embedded_object": "This file contains embedded objects, such as an Excel sheet or chart data stored inside the document. Paste charts as pictures (Paste Special, then Picture) and upload again.",
+    "external_link": "This file loads content from outside the document, such as linked images or a remote template. Embed the images instead of linking them, then save and upload again.",
+    "active_content": "This file contains linked or active fields. In Word press Ctrl+A, then Ctrl+Shift+F9 to unlink fields, save a fresh copy and upload that.",
+    "unsafe_archive": "The structure of this file looks unusual, so we cannot accept it. Open it in Word, save a fresh copy and upload that.",
+    "zip_bomb": "This file expands to an unusual size, so we cannot accept it. Open it in Word, save a fresh copy and upload that.",
+    "unsafe_xml": "This file contains content we cannot process safely. Open it in Word, save a fresh copy and upload that.",
+    "quota": "You have reached today's upload limit. Please try again tomorrow.",
+    "other": "We could not accept that file. Open it in Word, save a fresh .docx copy and upload that."
+} %}
+{% set upload_steps = {
+    "not_docx": [
+        "Microsoft Word: choose File, then Save As (or Save a Copy), pick “Word Document (*.docx)” and save.",
+        "Google Docs: choose File, then Download, then Microsoft Word (.docx).",
+        "Pages on a Mac: choose File, then Export To, then Word.",
+        "LibreOffice: choose File, then Save As, and pick “Word 2007-365 (.docx)”.",
+        "Only have a PDF? Open it in Word (File, then Open). Word converts it, then use Save As to make a .docx. Check that your headings came through.",
+        "Upload the new .docx file here."
+    ],
+    "macro": [
+        "In Word choose File, then Save As.",
+        "Pick “Word Document (*.docx)”, not “Macro-Enabled Document (*.docm)”.",
+        "Upload the new file."
+    ],
+    "embedded_object": [
+        "Select each chart or table that was pasted in from Excel and copy it.",
+        "Use Paste Special, then Picture, to replace it with an image.",
+        "Save and upload again."
+    ],
+    "external_link": [
+        "Re-insert any linked pictures with Insert, then Pictures (not “Link to File”).",
+        "If Word shows File, then Info, then Edit Links to Files, choose Break Link.",
+        "Save a fresh copy and upload it."
+    ],
+    "active_content": [
+        "In Word press Ctrl+A to select everything, then Ctrl+Shift+F9 to unlink fields. Cross-references become plain text.",
+        "Save as a new .docx and upload that. Keep your original if you want the live fields back."
+    ],
+    "too_large": [
+        "Click a picture, then choose Picture Format, then Compress Pictures.",
+        "Pick a lower resolution (150 ppi is plenty for review) and apply it to all pictures.",
+        "Save as a new file and upload again."
+    ],
+    "empty": [
+        "Check that the file opens in Word and contains your text.",
+        "Upload it again."
+    ],
+    "no_file": [
+        "Click “Choose file” and select your .docx.",
+        "Then press “Upload and analyse”."
+    ],
+    "unsafe_archive": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."],
+    "zip_bomb": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."],
+    "unsafe_xml": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."],
+    "quota": ["Uploads reset every day.", "Please come back tomorrow."],
+    "other": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."]
+} %}
+{% if upload_error and upload_error in upload_messages %}
+<div class="flash flash-error upload-banner" role="alert">
+    <strong>We could not accept that file.</strong> {{ upload_messages[upload_error] }}
+</div>
+<dialog open id="upload-help-dialog" class="upload-dialog" role="alertdialog" aria-labelledby="upload-help-title" aria-describedby="upload-help-body">
+    <h2 id="upload-help-title">We couldn’t accept that file</h2>
+    <div id="upload-help-body">
+        <p>{{ upload_messages[upload_error] }}</p>
+        {% if upload_steps.get(upload_error) %}
+        <p><strong>How to fix it</strong></p>
+        <ol>
+            {% for step in upload_steps[upload_error] %}<li>{{ step }}</li>
+            {% endfor %}
+        </ol>
+        {% endif %}
+    </div>
+    <form method="dialog" class="upload-dialog-actions">
+        <button type="submit" class="button button-primary" autofocus>OK</button>
+    </form>
+</dialog>
+{% endif %}
+{% if real_documents and documents|selectattr("status", "in", ["uploaded", "parsing"])|list %}
+<meta http-equiv="refresh" content="4">
+{% endif %}
 <div class="project-detail-header">
     <h1 class="project-detail-title">{{ project.title }}</h1>
     <div class="project-detail-meta">
@@ -23,7 +118,7 @@
             <header class="version-card-header">
                 <div class="version-info">
                     <span class="version-number">Version {{ document.version_no }}</span>
-                    <span class="version-status {{ document.status }}">{{ document.status|capitalize }}</span>
+                    <span class="version-status {{ document.status }}">{{ document.status|replace("_", " ")|capitalize }}</span>
                 </div>
                 <div class="version-meta">
                     <span>{{ document.file_name }}</span>
@@ -32,13 +127,20 @@
                 <div class="version-actions">
                     {% if document.status == "ready" %}
                         <a href="/documents/{{ document.id }}/report" class="button button-primary button-sm">View report</a>
-                    {% elif document.status == "processing" %}
+                    {% elif document.status in ["processing", "analysing"] %}
                         <a href="/documents/{{ document.id }}/progress" class="button button-ghost button-sm">View progress</a>
-                    {% else %}
+                    {% elif real_documents and document.status in ["uploaded", "parsing"] %}
+                        <span class="field-help">Reading your document…</span>
+                        {% elif real_documents and document.status == "failed" %}
+                        <span class="field-help" style="color: var(--color-danger);">Could not read this file</span>
+                        {% else %}
                         <a href="/documents/{{ document.id }}/outline" class="button button-ghost button-sm">Open outline</a>
                     {% endif %}
                 </div>
             </header>
+        {% if real_documents and document.status == "failed" %}
+        <p class="field-help" style="color: var(--color-danger); margin: var(--space-sm) var(--space-md);">{{ parse_reasons.get(document.parse_error_code, parse_reasons["parse_failed"]) }} Upload a corrected version below.</p>
+        {% endif %}
         </article>
         {% endfor %}
     {% else %}
@@ -55,7 +157,7 @@
     <div class="form-field">
         <label for="file">DOCX file <span class="required" aria-hidden="true">*</span></label>
         <input type="file" id="file" name="file" accept=".docx" required>
-        <span class="field-help">Maximum 20 MB. Only .docx files accepted.</span>
+        <span class="field-help">Maximum {{ max_upload_mb }} MB. Only .docx files accepted.</span>
     </div>
     <button type="submit" class="button button-primary">Upload and analyse</button>
 </form>

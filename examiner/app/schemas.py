@@ -69,6 +69,7 @@ class DocumentView(BaseModel):
     created_at: datetime
     completed_at: Optional[datetime] = None
     file_name: str = ""
+    parse_error_code: Optional[str] = None
 
 
 class SectionView(BaseModel):

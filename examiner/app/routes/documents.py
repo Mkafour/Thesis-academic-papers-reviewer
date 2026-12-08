@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 from app.security import require_user, set_csrf_cookie, validate_csrf_token
 from app.services.factory import ServiceFactory
 from app.schemas import DemoBannerView
+from app.services.errors import NotReady
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
@@ -26,6 +27,9 @@ async def outline_page(request: Request, document_id: str, user_id: str = Depend
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
 
+    if "document" not in ServiceFactory._demo_areas and document.status in ("uploaded", "parsing", "failed"):
+        return RedirectResponse(url=f"/projects/{document.project_id}", status_code=303)  # no outline yet
+
     # Get project for navigation
     project_service = ServiceFactory.project_service()
     project = await project_service.get_project(user_id, document.project_id)
@@ -43,6 +47,7 @@ async def outline_page(request: Request, document_id: str, user_id: str = Depend
             "document": document,
             "project": project,
             "sections": sections,
+            "saved": request.query_params.get("saved") == "1",
         },
     )
     return response
@@ -84,25 +89,37 @@ async def ledger_page(request: Request, document_id: str, user_id: str = Depends
     return response
 
 
+def _title_corrections(form_data) -> list:
+    """Title edits from the outline form: fields named section_<id>_title. Titles only, never structure."""
+    corrections = []
+    for key, value in form_data.multi_items():
+        if key.startswith("section_") and key.endswith("_title") and isinstance(value, str):
+            section_id = key[len("section_"):-len("_title")]
+            if 0 < len(section_id) <= 36 and len(corrections) < 2000:
+                corrections.append({"id": section_id, "section_id": section_id, "title": value[:500]})
+    return corrections
+
+
 @router.post("/documents/{document_id}/outline", response_class=RedirectResponse)
 async def update_outline(
     request: Request,
     document_id: str,
     user_id: str = Depends(require_user),
 ):
-    """Update outline with corrected section titles (demo - not persisted)."""
-    # Validate CSRF
+    """Save corrected section titles."""
     form_data = await request.form()
-    csrf_token = form_data.get("csrf_token")
-    if not validate_csrf_token(request, csrf_token):
+    if not validate_csrf_token(request, form_data.get("csrf_token")):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
-    if not await ServiceFactory.document_service().get_document(user_id, document_id):
+    document_service = ServiceFactory.document_service()
+    if not await document_service.get_document(user_id, document_id):
         raise HTTPException(status_code=404, detail="Document not found")
 
-    # In demo mode, just redirect back
-    response = RedirectResponse(url=f"/documents/{document_id}/outline", status_code=303)
-    return response
+    corrections = _title_corrections(form_data)
+    if corrections:
+        await document_service.update_outline(user_id, document_id, corrections)
+
+    return RedirectResponse(url=f"/documents/{document_id}/outline?saved=1", status_code=303)
 
 
 @router.post("/documents/{document_id}/analyze", response_class=RedirectResponse)
@@ -111,27 +128,29 @@ async def start_analysis(
     document_id: str,
     user_id: str = Depends(require_user),
 ):
-    """Start audit analysis - creates job and redirects to progress page."""
-    # Validate CSRF
+    """Save any pending title edits, then start the audit and go to the progress page."""
     form_data = await request.form()
-    csrf_token = form_data.get("csrf_token")
-    if not validate_csrf_token(request, csrf_token):
+    if not validate_csrf_token(request, form_data.get("csrf_token")):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
-    if not await ServiceFactory.document_service().get_document(user_id, document_id):
+    document_service = ServiceFactory.document_service()
+    if not await document_service.get_document(user_id, document_id):
         raise HTTPException(status_code=404, detail="Document not found")
 
-    # Check quota
     quota_service = ServiceFactory.quota_service()
     if not await quota_service.check_quota(user_id):
         raise HTTPException(status_code=429, detail="Daily audit quota exceeded")
 
-    document_service = ServiceFactory.document_service()
-    job = await document_service.start_analysis(user_id, document_id)
+    try:
+        corrections = _title_corrections(form_data)
+        if corrections:
+            await document_service.update_outline(user_id, document_id, corrections)
+        await document_service.start_analysis(user_id, document_id)
+    except NotReady as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     await quota_service.consume_quota(user_id)
 
-    response = RedirectResponse(url=f"/documents/{document_id}/progress", status_code=303)
-    return response
+    return RedirectResponse(url=f"/documents/{document_id}/progress", status_code=303)
 
 
 @router.get("/documents/{document_id}/progress", response_class=HTMLResponse)

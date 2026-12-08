@@ -15,6 +15,10 @@
     </div>
 </div>
 
+{% if saved %}
+<div class="flash flash-success" role="status" style="margin-bottom: var(--space-md);">Corrections saved.</div>
+{% endif %}
+
 <!-- Outline tree -->
 <form action="/documents/{{ document.id }}/outline" method="post" class="outline-tree">
     {{ csrf_input() }}

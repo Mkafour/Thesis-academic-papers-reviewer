@@ -67,6 +67,15 @@ def add_sections(session_factory, document_id, titles):
         return ids
 
 
+def _make_ready(svc, document_id):
+    """Documents leave 'uploaded' only after parsing, so tests that start analysis skip to outline_ready."""
+    with svc._session_factory() as db:
+        doc = db.get(Document, document_id)
+        if doc.status == DocumentStatus.UPLOADED:
+            doc.status = DocumentStatus.OUTLINE_READY
+            db.commit()
+
+
 def test_implements_contract(service):
     assert isinstance(service, DocumentService)
 
@@ -132,12 +141,14 @@ async def test_update_outline_renames_only_for_owner(service, session_factory):
 async def test_start_analysis_queues_one_job(service, session_factory):
     pid = make_project(session_factory, ALICE)
     doc = await service.create_document(ALICE, pid, "a.docx")
+    _make_ready(service, doc.id)
     job = await service.start_analysis(ALICE, doc.id)
     assert isinstance(job, JobStatusView)
     assert job.status == "queued"
     assert job.document_id == doc.id
     assert job.queue_position == 1
 
+    _make_ready(service, doc.id)
     again = await service.start_analysis(ALICE, doc.id)  # idempotent while active
     assert again.id == job.id
     assert (await service.get_document(ALICE, doc.id)).status == "analysing"
@@ -155,6 +166,7 @@ async def test_cannot_start_analysis_on_other_users_document(service, session_fa
 async def test_job_status_is_owner_only(service, session_factory):
     pid = make_project(session_factory, ALICE)
     doc = await service.create_document(ALICE, pid, "a.docx")
+    _make_ready(service, doc.id)
     job = await service.start_analysis(ALICE, doc.id)
     assert (await service.get_job_status(ALICE, job.id)).id == job.id
     assert await service.get_job_status(BOB, job.id) is None
@@ -191,6 +203,7 @@ async def test_deleting_the_project_removes_its_documents_and_sections(session_f
     docs = RealDocumentService(session_factory)
     doc = await docs.create_document(ALICE, pid, "a.docx")
     add_sections(session_factory, doc.id, ["Introduction"])
+    _make_ready(docs, doc.id)
     await docs.start_analysis(ALICE, doc.id)
 
     assert await RealProjectService(session_factory).delete_project(ALICE, pid) is True
@@ -204,6 +217,48 @@ async def test_latest_job_is_owner_only(service, session_factory):
     pid = make_project(session_factory, ALICE)
     doc = await service.create_document(ALICE, pid, "a.docx")
     assert await service.get_latest_job(ALICE, doc.id) is None
+    _make_ready(service, doc.id)
     job = await service.start_analysis(ALICE, doc.id)
     assert (await service.get_latest_job(ALICE, doc.id)).id == job.id
     assert await service.get_latest_job(BOB, doc.id) is None
+
+
+# ---- B2: analysis gate and upload quota ----
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [DocumentStatus.UPLOADED, DocumentStatus.PARSING, DocumentStatus.FAILED, DocumentStatus.READY])
+async def test_analysis_needs_a_parsed_outline(service, session_factory, status):
+    from sqlalchemy import func, select
+    from app.models import Job
+    from app.services.errors import NotReady
+    pid = make_project(session_factory, ALICE)
+    doc = await service.create_document(ALICE, pid, "a.docx")
+    with session_factory() as db:
+        db.get(Document, doc.id).status = status
+        db.commit()
+    with pytest.raises(NotReady):
+        await service.start_analysis(ALICE, doc.id)
+    with session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Job)) == 0
+
+
+@pytest.mark.asyncio
+async def test_outline_ready_documents_can_be_analysed(service, session_factory):
+    pid = make_project(session_factory, ALICE)
+    doc = await service.create_document(ALICE, pid, "a.docx")
+    _make_ready(service, doc.id)
+    assert (await service.start_analysis(ALICE, doc.id)).status == "queued"
+
+
+@pytest.mark.asyncio
+async def test_daily_upload_quota_is_per_user(service, session_factory, monkeypatch):
+    from app.config import settings
+    from app.services.errors import QuotaExceeded
+    monkeypatch.setattr(settings, "DAILY_UPLOAD_QUOTA", 2, raising=False)
+    pid = make_project(session_factory, ALICE)
+    await service.create_document(ALICE, pid, "a.docx")
+    await service.create_document(ALICE, pid, "b.docx")
+    with pytest.raises(QuotaExceeded):
+        await service.create_document(ALICE, pid, "c.docx")
+    assert len(await service.list_documents(ALICE, pid)) == 2
+    await service.create_document(BOB, make_project(session_factory, BOB), "x.docx")  # Bob is unaffected

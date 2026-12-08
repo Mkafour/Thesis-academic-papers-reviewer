@@ -528,3 +528,38 @@ main { flex: 1; padding: var(--space-xl) 0; }
     .run-audit-bar { flex-direction: column; align-items: stretch; }
     .run-audit-bar .button { width: 100%; }
 }
+
+/* ──────────────────────────────────────────────────────────────────────
+   Upload dialog (B2): static pop-up shown once after a rejected upload
+   ────────────────────────────────────────────────────────────────────── */
+/* Upload dialog */
+.upload-banner { margin-bottom: var(--space-lg); }
+
+.upload-dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;                       /* the global reset removes the default, so set it here */
+    z-index: 1000;
+    width: min(36rem, calc(100vw - 2rem));
+    height: fit-content;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    padding: var(--space-xl) calc(var(--space-xl) + var(--space-xs));
+    background: var(--color-bg-elevated);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55), var(--shadow-lg);  /* the first shadow dims the page */
+    line-height: 1.6;
+}
+.upload-dialog h2 { text-align: center; margin-bottom: var(--space-md); }
+.upload-dialog ol { margin: 0 0 var(--space-lg); padding-left: var(--space-lg); }
+.upload-dialog li { margin-bottom: var(--space-sm); }
+.upload-dialog-actions { display: flex; justify-content: center; }
+.upload-dialog-actions .button { min-width: 8rem; }
+@media (max-width: 640px) { .upload-dialog { padding: var(--space-lg); } }
+
+/* Version status dots for the real pipeline */
+.version-status.parsing::before,
+.version-status.analysing::before { background: var(--color-primary); }
+.version-status.outline_ready::before { background: var(--color-warning); }

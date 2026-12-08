@@ -1,6 +1,8 @@
 # Phase UI-2: Project list, create, detail, delete
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, BackgroundTasks, Request, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -9,10 +11,22 @@ from app.security import require_user, set_csrf_cookie, validate_csrf_token
 from app.services.factory import ServiceFactory
 from app.schemas import DemoBannerView
 from app.upload_validation import UploadLimits, UploadRejected, accept_upload
+from app.config import settings
+from app.services.errors import QuotaExceeded
+from app.flash import clear_flash, read_flash, set_flash
 
 FORM_OVERHEAD_BYTES = 1024 * 1024  # multipart boundaries and the csrf field
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _upload_rejected(project_id: str, code: str) -> RedirectResponse:
+    """Back to the project page with a one-time, signed message. The code is never put in the URL."""
+    logger.info("Upload rejected: %s", code)
+    response = RedirectResponse(url=f"/projects/{project_id}", status_code=303)
+    set_flash(response, project_id, code)
+    return response
 templates = Jinja2Templates(directory="app/templates")
 
 
@@ -86,6 +100,7 @@ async def project_detail(request: Request, project_id: str, user_id: str = Depen
     document_service = ServiceFactory.document_service()
     documents = await document_service.list_documents(user_id, project_id)
 
+    flash_code = read_flash(request, project_id)
     response = templates.TemplateResponse(
         "project_detail.html",
         {
@@ -94,8 +109,13 @@ async def project_detail(request: Request, project_id: str, user_id: str = Depen
             "current_user": current_user,
             "project": project,
             "documents": documents,
+            "real_documents": "document" not in ServiceFactory._demo_areas,
+            "max_upload_mb": settings.MAX_UPLOAD_MB,
+            "upload_error": flash_code,
         },
     )
+    if flash_code:
+        clear_flash(response)
     return response
 
 
@@ -112,10 +132,7 @@ async def upload_document(
     if not declared.isdigit():
         raise HTTPException(status_code=411, detail="Content-Length is required")
     if int(declared) > limits.max_upload_bytes + FORM_OVERHEAD_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"The file is larger than {limits.max_upload_bytes // (1024 * 1024)} MB.",
-        )
+        return _upload_rejected(project_id, "too_large")
 
     form_data = await request.form()
     if not validate_csrf_token(request, form_data.get("csrf_token")):
@@ -123,7 +140,7 @@ async def upload_document(
 
     file = form_data.get("file")
     if not file or not hasattr(file, "read") or not file.filename:
-        raise HTTPException(status_code=400, detail="No file uploaded")
+        return _upload_rejected(project_id, "no_file")
 
     if not await ServiceFactory.project_service().get_project(user_id, project_id):
         raise HTTPException(status_code=404, detail="Project not found")
@@ -131,7 +148,7 @@ async def upload_document(
     try:
         saved, display_name, _info = await accept_upload(file, file.filename)
     except UploadRejected as exc:
-        raise HTTPException(status_code=413 if exc.code == "too_large" else 400, detail=exc.message)
+        return _upload_rejected(project_id, exc.code)
 
     document_service = ServiceFactory.document_service()  # resolved lazily: check demo status after
     if "document" in ServiceFactory._demo_areas:
@@ -141,6 +158,9 @@ async def upload_document(
             user_id, project_id, display_name,
             storage_key=saved.storage_key, file_hash=saved.sha256,
         )
+    except QuotaExceeded:
+        saved.path.unlink(missing_ok=True)
+        return _upload_rejected(project_id, "quota")
     except BaseException:
         saved.path.unlink(missing_ok=True)
         raise

@@ -49,6 +49,15 @@ class RealDocumentService:
         with self._session_factory() as db:
             if ProjectRepository(db, user_id).get(project_id) is None:
                 raise LookupError("Project not found")
+            from datetime import datetime, timezone
+            from sqlalchemy import func, select
+            from app.config import settings
+            from app.services.errors import QuotaExceeded
+            day_start = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+            uploaded_today = db.scalar(select(func.count()).select_from(Document).where(
+                Document.owner_id == user_id, Document.created_at >= day_start)) or 0
+            if uploaded_today >= settings.DAILY_UPLOAD_QUOTA:
+                raise QuotaExceeded(f"Daily upload limit reached ({settings.DAILY_UPLOAD_QUOTA}). Try again tomorrow.")
             repo = DocumentRepository(db, user_id)
             previous = repo.get_latest_version(project_id)
             doc = Document(
@@ -92,6 +101,15 @@ class RealDocumentService:
 
             job = repo.get_active_job(document_id)  # one active audit per document
             if job is None:
+                if doc.status != DocumentStatus.OUTLINE_READY:
+                    from app.services.errors import NotReady
+                    reasons = {
+                        DocumentStatus.UPLOADED: "This document is still being read. Try again in a moment.",
+                        DocumentStatus.PARSING: "This document is still being read. Try again in a moment.",
+                        DocumentStatus.FAILED: "This document could not be read, so it cannot be audited. Upload a corrected version.",
+                        DocumentStatus.READY: "This document has already been audited.",
+                    }
+                    raise NotReady(reasons.get(doc.status, "This document is not ready for analysis."))
                 job = Job(
                     type=JobType.AUDIT,
                     document_id=document_id,
@@ -149,6 +167,7 @@ class RealDocumentService:
             created_at=doc.created_at,
             completed_at=doc.completed_at,
             file_name=doc.file_name or "",
+            parse_error_code=doc.parse_error_code,
         )
 
     @staticmethod

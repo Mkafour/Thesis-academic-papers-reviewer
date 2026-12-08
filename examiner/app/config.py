@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_PER_MINUTE_IP: int = Field(default=120, description="Per-IP requests per minute")
 
     # Quotas
+    DAILY_UPLOAD_QUOTA: int = Field(default=20, description="Max uploads per user per day")
     DAILY_AUDIT_QUOTA: int = Field(default=5, description="Max audits per user per day")
     DAILY_SPEND_CAP_USD: float = Field(default=0.0, description="Daily spend cap in USD (0 = unlimited)")
 
