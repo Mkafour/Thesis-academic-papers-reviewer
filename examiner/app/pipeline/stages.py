@@ -52,4 +52,5 @@ class SegmentStage(Stage):
 
 
 def default_stages() -> List[Stage]:
-    return [IngestStage(), SegmentStage()]
+    from app.pipeline.ledger import ExtractLedgerStage
+    return [IngestStage(), SegmentStage(), ExtractLedgerStage()]

@@ -267,7 +267,7 @@ async def test_ingest_and_segment_run_end_to_end(sf):
     d = make_doc(sf)
     add_sections(sf, d, [("chapter", "ch1", 30), ("chapter", "ch2", 30)])
     job_id = make_job(sf, d, JobStatus.RUNNING, attempts=1, heartbeat_at=utcnow())
-    assert await go(sf, job_id, default_stages()) == "completed"
+    assert await go(sf, job_id, [IngestStage(), SegmentStage()]) == "completed"
     j = get_job(sf, job_id)
     assert j.stage_progress == {"ingest": "completed", "segment": "completed"}
     assert j.section_progress_total == len(load_chunks(sf, d)) > 0
