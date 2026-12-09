@@ -3,72 +3,151 @@
 
 {% block title %}Examiner — AI Dissertation Audit Platform{% endblock %}
 
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
-<section class="hero" aria-labelledby="hero-heading">
-    <div class="container">
-        <h1 id="hero-heading">Examiner</h1>
-        <p class="slogan">We don't write your dissertation. We help you defend it.</p>
-        {% if request.state.current_user %}
-        <a href="/projects" class="button button-primary button-lg">Go to your projects</a>
-        {% else %}
-        <a href="/login" class="button button-primary button-lg">Sign in to start</a>
-        {% endif %}
-    </div>
-</section>
+<div class="pr-page">
+    <section class="pr-hero pr-inner" id="top" aria-labelledby="hero-heading">
+        <div class="pr-hero-content">
+            <span class="pr-eyebrow">✦ THOUGHTFUL FEEDBACK. STRONGER DEFENSE.</span>
+            <h1 id="hero-heading">We don't write your dissertation. <span>We help you defend it.</span></h1>
+            <p class="pr-hero-copy">
+                Upload your DOCX draft and stress-test your reasoning before submission.
+                Examiner checks objectives vs. findings, methods vs. questions, claims vs. evidence,
+                and citations vs. references.
+            </p>
 
-<section class="how-it-works" aria-labelledby="how-heading">
-    <div class="container">
-        <h2 id="how-heading">How it works</h2>
-        <ol class="steps">
-            <li>
+            <div class="pr-hero-buttons">
+                {% if request.state.current_user %}
+                <a href="/projects" class="pr-btn pr-btn-primary pr-upload-cta">Go to your projects</a>
+                {% else %}
+                <a href="/login" class="pr-btn pr-btn-primary pr-upload-cta">Sign in to start</a>
+                {% endif %}
+                <a href="#how" class="pr-text-link">See how it works →</a>
+            </div>
+
+            <div class="pr-privacy">
+                <span>🛡</span>
+                Nothing leaves your project — no rewrites, no grades, no training on your content.
+            </div>
+        </div>
+
+        <div class="pr-upload-area" id="upload">
+            <div class="pr-upload-card">
+                <div class="pr-dropzone" id="dropzone">
+                    <div class="pr-file-icon" aria-hidden="true">📄</div>
+                    <h3>Stress-test your DOCX dissertation</h3>
+                    <p>Structured chapters, headings, references &amp; full text audit</p>
+                    {% if request.state.current_user %}
+                    <a href="/projects" class="pr-choose-file">Open projects to upload</a>
+                    {% else %}
+                    <a href="/login" class="pr-choose-file">Sign in to upload DOCX</a>
+                    {% endif %}
+                    <div class="pr-secure">🔒 Formative feedback only · You remain the author</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="pr-how-it-works pr-inner" id="how" aria-labelledby="how-heading">
+        <div class="pr-section-title">
+            <span class="pr-eyebrow">A SIMPLE PROCESS</span>
+            <h2 id="how-heading">How it works</h2>
+            <div class="pr-title-line"></div>
+            <p>From DOCX upload to examiner defense questions without rewrites or grades.</p>
+        </div>
+
+        <div class="pr-steps">
+            <div class="pr-step-card">
+                <div class="pr-step-icon" aria-hidden="true">☁</div>
                 <h3>Upload your dissertation</h3>
-                <p>Submit your DOCX file. We parse the structure, headings, references, and full text — nothing leaves your project.</p>
-            </li>
-            <li>
+                <p>
+                    Submit your DOCX file. We parse the structure, headings, references, and full text — nothing leaves your project.
+                </p>
+            </div>
+
+            <div class="pr-step-card">
+                <div class="pr-step-icon" aria-hidden="true">🎓</div>
                 <h3>Run the audit</h3>
-                <p>Our examiner pipeline checks your reasoning: objectives vs findings, methods vs questions, claims vs evidence, citations vs references, and more.</p>
-            </li>
-            <li>
+                <p>
+                    Our examiner pipeline checks your reasoning: objectives vs findings, methods vs questions, claims vs evidence, citations vs references, and more.
+                </p>
+            </div>
+
+            <div class="pr-step-card">
+                <div class="pr-step-icon" aria-hidden="true">📈</div>
                 <h3>Defend with confidence</h3>
-                <p>Each finding shows the exact passage from your work and the question an examiner would ask. You decide how to respond — no rewrites, no grades.</p>
-            </li>
-        </ol>
-    </div>
-</section>
+                <p>
+                    Each finding shows the exact passage from your work and the question an examiner would ask. You decide how to respond — no rewrites, no grades.
+                </p>
+            </div>
+        </div>
+    </section>
 
-<section class="never-does" aria-labelledby="never-heading">
-    <div class="container">
-        <h2 id="never-heading">What this will never do</h2>
-        <ul class="never-list">
-            <li>❌ Write, rewrite, or suggest wording for any part of your dissertation</li>
-            <li>❌ Generate literature reviews, methodology text, or conclusions</li>
-            <li>❌ Give a grade, verdict, pass/fail, or AI-detection score</li>
-            <li>❌ Make authorship, ownership, or misconduct determinations</li>
-            <li>❌ Use your content for training</li>
-        </ul>
-        <p class="never-note">All output is formative feedback. You remain the author.</p>
-    </div>
-</section>
+    <section class="pr-disciplines-band" id="who" aria-labelledby="who-heading">
+        <div class="pr-inner">
+            <h2 id="who-heading">Who it's for</h2>
+            <p class="pr-disciplines-sub">
+                MSc and PhD students in Business, Management, and related disciplines who want to stress-test their dissertation before submission.
+            </p>
+            <div class="pr-discipline-list">
+                <div class="pr-discipline">🎓 MSc Students</div>
+                <div class="pr-discipline">🎓 PhD Candidates</div>
+                <div class="pr-discipline">💼 Business</div>
+                <div class="pr-discipline">📊 Management</div>
+                <div class="pr-discipline">📚 Related Disciplines</div>
+            </div>
+        </div>
+    </section>
 
-<section class="for-who" aria-labelledby="who-heading">
-    <div class="container">
-        <h2 id="who-heading">Who it's for</h2>
-        <p>MSc and PhD students in Business, Management, and related disciplines who want to stress-test their dissertation before submission.</p>
-    </div>
-</section>
+    <section class="pr-why-us pr-inner" id="boundaries" aria-label="Audit boundaries and limitations">
+        <div class="pr-boundary-card">
+            <span class="pr-eyebrow">BOUNDARIES</span>
+            <h2>What this will never do</h2>
+            <ul class="pr-boundary-list">
+                <li>❌ Write, rewrite, or suggest wording for any part of your dissertation</li>
+                <li>❌ Generate literature reviews, methodology text, or conclusions</li>
+                <li>❌ Give a grade, verdict, pass/fail, or AI-detection score</li>
+                <li>❌ Make authorship, ownership, or misconduct determinations</li>
+                <li>❌ Use your content for training</li>
+            </ul>
+            <p class="pr-boundary-note">All output is formative feedback. You remain the author.</p>
+        </div>
 
-<!-- NEW: What it can't see yet (UI-5) -->
-<section class="cant-see" aria-labelledby="cant-see-heading">
-    <div class="container">
-        <h2 id="cant-see-heading">What it can't see yet</h2>
-        <p>Images, charts, and embedded objects are not analysed. Only text content is processed.</p>
-        <ul class="cant-see-list">
-            <li>📊 Charts, graphs, and data visualisations</li>
-            <li>🖼️ Photographs, diagrams, and illustrations</li>
-            <li>📎 Embedded objects (spreadsheets, PDFs, etc.)</li>
-            <li>🔢 Equations rendered as images (text equations are processed)</li>
-        </ul>
-        <p class="cant-see-note">If your dissertation relies on visual evidence, you'll need to describe it in text for the audit to consider it.</p>
-    </div>
-</section>
+        <div class="pr-boundary-card">
+            <span class="pr-eyebrow">CURRENT SCOPE</span>
+            <h2>What it can't see yet</h2>
+            <p class="pr-boundary-lead">Images, charts, and embedded objects are not analysed. Only text content is processed.</p>
+            <ul class="pr-boundary-list">
+                <li>📊 Charts, graphs, and data visualisations</li>
+                <li>🖼️ Photographs, diagrams, and illustrations</li>
+                <li>📎 Embedded objects (spreadsheets, PDFs, etc.)</li>
+                <li>🔢 Equations rendered as images (text equations are processed)</li>
+            </ul>
+            <p class="pr-boundary-note">If your dissertation relies on visual evidence, you'll need to describe it in text for the audit to consider it.</p>
+        </div>
+    </section>
+
+    <section class="pr-faq pr-inner" id="faq" aria-labelledby="faq-heading">
+        <span class="pr-eyebrow">NEED HELP?</span>
+        <h2 id="faq-heading">Frequently Asked Questions</h2>
+
+        <div class="pr-faq-item">
+            <h3>Does Examiner rewrite sections or give grades?</h3>
+            <p>No. We don't write your dissertation — we help you defend it. Each finding highlights the exact passage from your work and the question an examiner would ask, and you decide how to respond.</p>
+        </div>
+
+        <div class="pr-faq-item">
+            <h3>What parts of my dissertation are checked or skipped?</h3>
+            <p>We parse DOCX structure, headings, references, and text to audit reasoning and alignment. Charts, graphs, photographs, diagrams, embedded files, and image-based equations are not analysed yet, so describe visual evidence in text if you want it considered.</p>
+        </div>
+
+        <div class="pr-faq-item">
+            <h3>Is my dissertation private and used for training?</h3>
+            <p>Nothing leaves your project, and your content is never used for training. All output is formative feedback and you remain the author.</p>
+        </div>
+    </section>
+</div>
 {% endblock %}

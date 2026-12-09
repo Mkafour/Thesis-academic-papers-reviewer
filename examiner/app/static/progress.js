@@ -20,26 +20,45 @@ const STAGE_ORDER = [
     'assemble_report'
 ];
 
-const STAGE_LABELS = {
-    ingest: 'Ingest — Parse DOCX, extract text, headings, references',
-    segment: 'Segment — Split into chapters/sections, compute stable keys',
-    extract_ledger: 'Extract Ledger — LLM extracts objectives, questions, methods, claims',
-    rule_checks: 'Rule Checks — Deterministic checks (objectives, citations, certainty, design)',
-    cross_check: 'Cross-Check — LLM alignment, contradictions, methods fit',
-    verify: 'Verify — Verbatim quote validation against document text',
-    assemble_report: 'Assemble Report — Rank findings, severity bands, final report'
+const STAGE_STATES = ['pending', 'running', 'completed'];
+
+const FAILURE_MESSAGES = {
+    not_enough_text: 'The document does not contain enough readable text for analysis. Please ensure your DOCX has extractable text content.',
+    parse_failed: 'Failed to parse the document. Please check the file is a valid DOCX.',
+    timeout: 'The audit timed out. Please try again with a smaller document.',
+    llm_error: 'An error occurred during analysis. Please try again later.'
 };
+
+function setPollingInterval(delayMs, jobId, documentId, projectId) {
+    stopPolling();
+    pollInterval = setInterval(() => pollJobStatus(jobId, documentId, projectId), delayMs);
+}
+
+function setElementsDisplay(ids, displayValue) {
+    ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = displayValue;
+    });
+}
+
+function setStageVisualState(item, icon, statusEl, state, iconText, statusText) {
+    [item, icon, statusEl].forEach((el) => {
+        el.classList.remove(...STAGE_STATES);
+        el.classList.add(state);
+    });
+    icon.textContent = iconText;
+    statusEl.textContent = statusText;
+}
 
 function initProgressPolling(jobId, documentId, projectId) {
     console.log('Starting progress polling for job', jobId);
     pollJobStatus(jobId, documentId, projectId);
-    pollInterval = setInterval(() => pollJobStatus(jobId, documentId, projectId), POLL_INTERVAL_MS);
-    
+    setPollingInterval(POLL_INTERVAL_MS, jobId, documentId, projectId);
+
     // Stop polling after max duration
     setTimeout(() => {
         if (pollInterval) {
-            clearInterval(pollInterval);
-            pollInterval = null;
+            stopPolling();
             console.log('Max poll duration reached, stopping');
         }
     }, MAX_POLL_DURATION_MS);
@@ -54,7 +73,7 @@ async function pollJobStatus(jobId, documentId, projectId) {
             },
             credentials: 'same-origin'
         });
-        
+
         if (!response.ok) {
             if (response.status === 401 || response.status === 403) {
                 // Session expired, redirect to login
@@ -63,10 +82,10 @@ async function pollJobStatus(jobId, documentId, projectId) {
             }
             throw new Error(`HTTP ${response.status}`);
         }
-        
+
         const data = await response.json();
         updateUI(data, documentId, projectId);
-        
+
         // Check if job is complete
         if (data.status === 'completed') {
             stopPolling();
@@ -78,22 +97,29 @@ async function pollJobStatus(jobId, documentId, projectId) {
             stopPolling();
             showFailure(data.error_code || 'Audit failed');
         } else if (data.status === 'queued') {
-            // Switch to queued polling interval
-            if (pollInterval) {
-                clearInterval(pollInterval);
-                pollInterval = setInterval(() => pollJobStatus(jobId, documentId, projectId), POLL_INTERVAL_QUEUED_MS);
-            }
+            setPollingInterval(POLL_INTERVAL_QUEUED_MS, jobId, documentId, projectId);
         } else if (data.status === 'running') {
-            // Switch back to normal polling interval
-            if (pollInterval) {
-                clearInterval(pollInterval);
-                pollInterval = setInterval(() => pollJobStatus(jobId, documentId, projectId), POLL_INTERVAL_MS);
-            }
+            setPollingInterval(POLL_INTERVAL_MS, jobId, documentId, projectId);
         }
     } catch (error) {
         console.error('Polling error:', error);
         // Don't stop polling on network errors, just retry
     }
+}
+
+function updateSectionProgress(sectionProgress) {
+    const sectionProgressEl = document.getElementById('section-progress');
+    if (!sectionProgressEl || sectionProgress.current === undefined || sectionProgress.total === undefined) {
+        return;
+    }
+
+    sectionProgressEl.style.display = 'block';
+    document.getElementById('current-section-num').textContent = sectionProgress.current;
+    document.getElementById('total-sections').textContent = sectionProgress.total;
+    document.getElementById('current-section-name').textContent = sectionProgress.current_name || '—';
+
+    const pct = sectionProgress.total > 0 ? (sectionProgress.current / sectionProgress.total) * 100 : 0;
+    document.getElementById('section-progress-fill').style.width = `${pct}%`;
 }
 
 function updateUI(jobData, documentId, projectId) {
@@ -103,28 +129,17 @@ function updateUI(jobData, documentId, projectId) {
     const queuePosition = jobData.queue_position;
     const estimatedWait = jobData.estimated_wait_seconds;
     const sectionProgress = jobData.section_progress || {};
-    
-    // Handle queued state
-    const queuedState = document.getElementById('queued-state');
+
     const stageChecklist = document.getElementById('stage-checklist');
-    const sectionProgressEl = document.getElementById('section-progress');
-    
+
     if (status === 'queued') {
-        if (queuedState) {
-            queuedState.style.display = 'block';
-        }
-        if (stageChecklist) {
-            stageChecklist.style.display = 'none';
-        }
-        if (sectionProgressEl) {
-            sectionProgressEl.style.display = 'none';
-        }
-        
-        // Update queue position and estimated wait
+        setElementsDisplay(['queued-state'], 'block');
+        setElementsDisplay(['stage-checklist', 'section-progress'], 'none');
+
         const queuePosEl = document.getElementById('queue-position');
         const estimatedWaitEl = document.getElementById('estimated-wait');
         const progressFillEl = document.getElementById('queued-progress-fill');
-        
+
         if (queuePosEl && queuePosition !== undefined) {
             queuePosEl.textContent = queuePosition;
         }
@@ -139,83 +154,41 @@ function updateUI(jobData, documentId, projectId) {
         }
         return;
     }
-    
+
     // Running/completed state
-    if (queuedState) {
-        queuedState.style.display = 'none';
-    }
-    if (stageChecklist) {
-        stageChecklist.style.display = 'block';
-    }
-    
-    // Update stage checklist
+    setElementsDisplay(['queued-state'], 'none');
+    setElementsDisplay(['stage-checklist'], 'block');
+
+    const currentStageIndex = STAGE_ORDER.indexOf(currentStage);
+
     STAGE_ORDER.forEach((stageKey, index) => {
         const item = stageChecklist?.querySelector(`[data-stage="${stageKey}"]`);
         if (!item) return;
-        
+
         const icon = item.querySelector('.stage-icon');
         const statusEl = item.querySelector('.stage-status');
         const progress = stageProgress[stageKey];
-        
-        // Remove all state classes
-        item.classList.remove('pending', 'running', 'completed');
-        icon.classList.remove('pending', 'running', 'completed');
-        statusEl.classList.remove('pending', 'running', 'completed');
-        
-        if (progress === 'completed' || (currentStage !== stageKey && STAGE_ORDER.indexOf(currentStage) > index)) {
-            // Completed
-            item.classList.add('completed');
-            icon.classList.add('completed');
-            icon.textContent = '✓';
-            statusEl.classList.add('completed');
-            statusEl.textContent = 'Completed';
+
+        if (progress === 'completed' || (currentStage !== stageKey && currentStageIndex > index)) {
+            setStageVisualState(item, icon, statusEl, 'completed', '✓', 'Completed');
         } else if (currentStage === stageKey || progress === 'running') {
-            // Currently running
-            item.classList.add('running');
-            icon.classList.add('running');
-            icon.textContent = index + 1;
-            statusEl.classList.add('running');
-            statusEl.textContent = 'Running…';
-            
-            // Show section progress if available
-            if (sectionProgressEl && sectionProgress.current !== undefined && sectionProgress.total !== undefined) {
-                sectionProgressEl.style.display = 'block';
-                document.getElementById('current-section-num').textContent = sectionProgress.current;
-                document.getElementById('total-sections').textContent = sectionProgress.total;
-                document.getElementById('current-section-name').textContent = sectionProgress.current_name || '—';
-                const pct = sectionProgress.total > 0 ? (sectionProgress.current / sectionProgress.total) * 100 : 0;
-                document.getElementById('section-progress-fill').style.width = `${pct}%`;
-            }
+            setStageVisualState(item, icon, statusEl, 'running', index + 1, 'Running…');
+            updateSectionProgress(sectionProgress);
         } else {
-            // Pending
-            item.classList.add('pending');
-            icon.classList.add('pending');
-            icon.textContent = index + 1;
-            statusEl.classList.add('pending');
-            statusEl.textContent = 'Pending';
+            setStageVisualState(item, icon, statusEl, 'pending', index + 1, 'Pending');
         }
     });
 }
 
 function showFailure(errorCode) {
-    const stageChecklist = document.getElementById('stage-checklist');
-    const sectionProgressEl = document.getElementById('section-progress');
+    setElementsDisplay(['stage-checklist', 'section-progress'], 'none');
+    setElementsDisplay(['failure-state'], 'block');
+
     const failureState = document.getElementById('failure-state');
-    
-    if (stageChecklist) stageChecklist.style.display = 'none';
-    if (sectionProgressEl) sectionProgressEl.style.display = 'none';
     if (failureState) {
-        failureState.style.display = 'block';
-        
-        const messages = {
-            'not_enough_text': 'The document does not contain enough readable text for analysis. Please ensure your DOCX has extractable text content.',
-            'parse_failed': 'Failed to parse the document. Please check the file is a valid DOCX.',
-            'timeout': 'The audit timed out. Please try again with a smaller document.',
-            'llm_error': 'An error occurred during analysis. Please try again later.',
-        };
-        
         document.getElementById('failure-title').textContent = 'Audit Failed';
-        document.getElementById('failure-message').textContent = messages[errorCode] || `The audit could not be completed. Error: ${errorCode}`;
+        document.getElementById('failure-message').textContent =
+            FAILURE_MESSAGES[errorCode] || `The audit could not be completed. Error: ${errorCode}`;
     }
 }
 
