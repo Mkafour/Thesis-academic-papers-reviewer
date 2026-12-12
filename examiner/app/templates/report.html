@@ -12,6 +12,27 @@
     <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">← Back to project</a>
 </div>
 
+{% if document.status in ('uploaded', 'parsing', 'outline_ready', 'analysing', 'failed') %}
+<div class="flash flash-info">This audit has not finished, so this report may be incomplete.</div>
+{% endif %}
+
+<!-- Study at a glance (from the ledger spine) -->
+{% if spine %}
+<div class="report-glance">
+    <h2>Your study at a glance</h2>
+    <p class="glance-note">This is what the audit understood your dissertation to say. If something here is wrong, check <a href="/documents/{{ document.id }}/ledger">what the audit understood</a> in full.</p>
+    <dl class="glance-grid">
+        {% if spine.objectives %}<dt>Objectives</dt><dd><ul>{% for o in spine.objectives %}<li>{{ o }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if spine.research_questions %}<dt>Research questions</dt><dd><ul>{% for q in spine.research_questions %}<li>{{ q }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if spine.design %}<dt>Design</dt><dd>{{ spine.design }}</dd>{% endif %}
+        {% if spine.sample_size %}<dt>Sample</dt><dd>{{ spine.sample_size }}</dd>{% endif %}
+        {% if spine.analysis_method %}<dt>Analysis method</dt><dd>{{ spine.analysis_method }}</dd>{% endif %}
+        {% if spine.key_findings %}<dt>Key findings</dt><dd><ul>{% for f in spine.key_findings %}<li>{{ f }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if spine.limitations %}<dt>Limitations</dt><dd><ul>{% for l in spine.limitations %}<li>{{ l }}</li>{% endfor %}</ul></dd>{% endif %}
+    </dl>
+</div>
+{% endif %}
+
 <!-- Summary cards -->
 <div class="report-summary">
     <div class="summary-card high">
@@ -36,7 +57,7 @@
 
 <!-- Image notes (NEW UI-5) -->
 <div class="report-image-notes">
-    <p><strong>Images not analysed:</strong> {{ document.images_not_analysed or 0 }} image{{ 's' if (document.images_not_analysed or 0) != 1 else '' }} were not analysed.</p>
+    <p><strong>Images not analysed:</strong> {{ document.images_not_analysed or 0 }} image{{ 's' if (document.images_not_analysed or 0) != 1 else '' }} {{ 'were' if (document.images_not_analysed or 0) != 1 else 'was' }} not analysed.</p>
     <p class="image-note">Images, charts and embedded objects are not analysed.</p>
 </div>
 
@@ -46,16 +67,9 @@
         <label for="category">Category</label>
         <select id="category" name="category">
             <option value="">All categories</option>
-            <option value="Objectives" {% if (report.filters or {}).get('category') == "Objectives" %}selected{% endif %}>Objectives</option>
-            <option value="Research Questions" {% if (report.filters or {}).get('category') == "Research Questions" %}selected{% endif %}>Research Questions</option>
-            <option value="Methodology" {% if (report.filters or {}).get('category') == "Methodology" %}selected{% endif %}>Methodology</option>
-            <option value="Analysis" {% if (report.filters or {}).get('category') == "Analysis" %}selected{% endif %}>Analysis</option>
-            <option value="Claims" {% if (report.filters or {}).get('category') == "Claims" %}selected{% endif %}>Claims</option>
-            <option value="Discussion" {% if (report.filters or {}).get('category') == "Discussion" %}selected{% endif %}>Discussion</option>
-            <option value="Theory" {% if (report.filters or {}).get('category') == "Theory" %}selected{% endif %}>Theory</option>
-            <option value="Recommendations" {% if (report.filters or {}).get('category') == "Recommendations" %}selected{% endif %}>Recommendations</option>
-            <option value="Consistency" {% if (report.filters or {}).get('category') == "Consistency" %}selected{% endif %}>Consistency</option>
-            <option value="References" {% if (report.filters or {}).get('category') == "References" %}selected{% endif %}>References</option>
+            {% for value, label in [('structure', 'Structure'), ('argument', 'Argument'), ('evidence', 'Evidence'), ('methodology', 'Methodology'), ('referencing', 'Referencing'), ('consistency', 'Consistency'), ('presentation', 'Presentation')] %}
+            <option value="{{ value }}" {% if (report.filters or {}).get('category') == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
         </select>
     </div>
     <div class="filter-group">
@@ -88,7 +102,7 @@
         <article class="finding-card {{ finding.severity }}">
             <header class="finding-header">
                 <div class="finding-meta">
-                    {{ badge(finding.category) }}
+                    {{ badge(finding.category|title) }}
                     {{ severity_badge(finding.severity) }}
                     <span class="finding-confidence">Confidence: {{ (finding.confidence * 100)|round }}%</span>
                 </div>
@@ -101,7 +115,7 @@
                     <ol>
                         {% for ev in finding.evidence %}
                         <li>
-                            <cite>Section {{ ev.section_id }}</cite>
+                            <cite>{{ ev.section_title or ('Section ' ~ ev.section_id) }}</cite>
                             <blockquote>{{ ev.quote }}</blockquote>
                         </li>
                         {% endfor %}
@@ -113,6 +127,7 @@
                 </div>
             </div>
             <footer class="finding-actions">
+                {% if finding.status == 'open' %}
                 <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
                     {{ csrf_input() }}
                     <input type="hidden" name="status" value="acknowledged">
@@ -131,6 +146,15 @@
                     <input type="hidden" name="note" value="">
                     <button type="submit" class="button button-ghost button-sm">Dismiss</button>
                 </form>
+                {% else %}
+                <span class="badge badge-neutral">{{ finding.status|capitalize }}</span>
+                <form action="/findings/{{ finding.id }}/action" method="post" class="action-form">
+                    {{ csrf_input() }}
+                    <input type="hidden" name="status" value="open">
+                    <input type="hidden" name="note" value="">
+                    <button type="submit" class="button button-ghost button-sm">Reopen</button>
+                </form>
+                {% endif %}
             </footer>
         </article>
         {% endfor %}
@@ -145,8 +169,8 @@
     <strong>Note:</strong> This is feedback, not a grade or a verdict. You remain the author of your dissertation.
 </div>
 
-<!-- Link to Ledger page -->
+<!-- Link to the ledger page -->
 <div style="margin-top: var(--space-xl); text-align: center;">
-    <a href="/documents/{{ document.id }}/ledger" class="button button-ghost">View ledger</a>
+    <a href="/documents/{{ document.id }}/ledger" class="button button-ghost">What the audit understood</a>
 </div>
 {% endblock %}

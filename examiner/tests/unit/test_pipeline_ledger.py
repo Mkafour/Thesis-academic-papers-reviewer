@@ -162,3 +162,12 @@ async def test_model_down_requeues_the_job_for_later(sf):
     assert await run(sf, job, MockProvider({"extract_ledger": down})) == "requeued"
     with sf() as db:
         assert db.get(Job, job).status == JobStatus.QUEUED
+
+
+@pytest.mark.asyncio
+async def test_all_chunks_of_one_job_share_the_same_system_prompt(sf):
+    doc, job = setup(sf)
+    provider = MockProvider({"extract_ledger": lambda s, u: GOOD})
+    await run(sf, job, provider, ExtractLedgerStage(max_chunk_tokens=100))
+    assert len(provider.calls) == 2
+    assert provider.calls[0]["system"] == provider.calls[1]["system"]

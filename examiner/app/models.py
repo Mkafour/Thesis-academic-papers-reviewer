@@ -33,7 +33,9 @@ def _utcnow() -> datetime:
 
 
 class ProjectLevel(PyEnum):
-    """Dissertation level: MSc or PhD."""
+    """Dissertation level: Diploma, BSc, MSc or PhD."""
+    DIPLOMA = "Diploma"
+    BSC = "BSc"
     MSC = "MSc"
     PHD = "PhD"
 

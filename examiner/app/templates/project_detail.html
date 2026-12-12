@@ -76,9 +76,6 @@
     "other": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."]
 } %}
 {% if upload_error and upload_error in upload_messages %}
-<div class="flash flash-error upload-banner" role="alert">
-    <strong>We could not accept that file.</strong> {{ upload_messages[upload_error] }}
-</div>
 <dialog open id="upload-help-dialog" class="upload-dialog" role="alertdialog" aria-labelledby="upload-help-title" aria-describedby="upload-help-body">
     <h2 id="upload-help-title">We couldn’t accept that file</h2>
     <div id="upload-help-body">

@@ -23,9 +23,20 @@ const STAGE_ORDER = [
 const STAGE_STATES = ['pending', 'running', 'completed'];
 
 const FAILURE_MESSAGES = {
-    not_enough_text: 'The document does not contain enough readable text for analysis. Please ensure your DOCX has extractable text content.',
-    parse_failed: 'Failed to parse the document. Please check the file is a valid DOCX.',
-    timeout: 'The audit timed out. Please try again with a smaller document.',
+    not_enough_text: 'This document does not have enough readable text to audit. Please check it has real paragraphs, not just scanned images.',
+    parse_failed: 'We could not read this file as a DOCX. Please re-save it from Word and upload the fresh copy.',
+    no_sections: 'We could not find any chapters or sections in this document. Please check the outline on the project page.',
+    nothing_to_analyse: 'There was not enough substantial text in this document to audit, once references and short sections were set aside.',
+    extraction_failed: 'The analysis engine struggled to read most of this document. Please try again in a few minutes.',
+    stale_too_many_attempts: 'This audit was interrupted too many times and could not finish. Please try again.',
+    llm_unavailable: 'The analysis engine was not reachable. Please check it is running and try again.',
+    llm_disabled: 'Analysis is temporarily switched off. Please try again later.',
+    llm_bad_output: 'The analysis engine gave an unreadable response. Please try again.',
+    llm_timeout: 'The analysis engine took too long to respond. Please try again.',
+    timeout: 'The audit timed out. Please try again.',
+    token_budget_exceeded: 'This document was too large for one audit pass. Please contact support if this keeps happening.',
+    llm_input_too_large: 'Part of this document was too large for the analysis engine to read in one piece.',
+    pipeline_error: 'Something unexpected went wrong during the audit.',
     llm_error: 'An error occurred during analysis. Please try again later.'
 };
 
@@ -89,10 +100,7 @@ async function pollJobStatus(jobId, documentId, projectId) {
         // Check if job is complete
         if (data.status === 'completed') {
             stopPolling();
-            // Redirect to report page after a short delay
-            setTimeout(() => {
-                window.location.href = `/documents/${documentId}/report`;
-            }, 1500);
+            showCompleted(documentId);
         } else if (data.status === 'failed') {
             stopPolling();
             showFailure(data.error_code || 'Audit failed');
@@ -124,11 +132,16 @@ function updateSectionProgress(sectionProgress) {
 
 function updateUI(jobData, documentId, projectId) {
     const status = jobData.status;
+    const spinner = document.getElementById('progress-spinner');
+    if (spinner) spinner.style.display = (status === 'running' || status === 'queued') ? 'inline-block' : 'none';
     const stageProgress = jobData.stage_progress || {};
     const currentStage = jobData.stage;
     const queuePosition = jobData.queue_position;
     const estimatedWait = jobData.estimated_wait_seconds;
-    const sectionProgress = jobData.section_progress || {};
+    const sectionProgress = {
+        current: jobData.section_progress_current,
+        total: jobData.section_progress_total,
+    };
 
     const stageChecklist = document.getElementById('stage-checklist');
 
@@ -143,9 +156,13 @@ function updateUI(jobData, documentId, projectId) {
         if (queuePosEl && queuePosition !== undefined) {
             queuePosEl.textContent = queuePosition;
         }
-        if (estimatedWaitEl && estimatedWait !== undefined) {
-            const mins = Math.ceil(estimatedWait / 60);
-            estimatedWaitEl.textContent = `${mins} minute${mins !== 1 ? 's' : ''}`;
+        if (estimatedWaitEl) {
+            if (estimatedWait !== undefined && estimatedWait !== null) {
+                const mins = Math.ceil(estimatedWait / 60);
+                estimatedWaitEl.textContent = `${mins} minute${mins !== 1 ? 's' : ''}`;
+            } else {
+                estimatedWaitEl.textContent = 'a few minutes';
+            }
         }
         if (progressFillEl && queuePosition !== undefined) {
             // Progress based on queue position (inverse - closer to 1 = more progress)
@@ -181,15 +198,29 @@ function updateUI(jobData, documentId, projectId) {
 }
 
 function showFailure(errorCode) {
+    const spinner = document.getElementById('progress-spinner');
+    if (spinner) spinner.style.display = 'none';
     setElementsDisplay(['stage-checklist', 'section-progress'], 'none');
     setElementsDisplay(['failure-state'], 'block');
 
     const failureState = document.getElementById('failure-state');
     if (failureState) {
-        document.getElementById('failure-title').textContent = 'Audit Failed';
+        document.getElementById('failure-title').textContent = "We couldn't finish the audit";
         document.getElementById('failure-message').textContent =
-            FAILURE_MESSAGES[errorCode] || `The audit could not be completed. Error: ${errorCode}`;
+            FAILURE_MESSAGES[errorCode] || "Something unexpected went wrong during the audit.";
     }
+}
+
+function showCompleted(documentId) {
+    const spinner = document.getElementById('progress-spinner');
+    if (spinner) spinner.style.display = 'none';
+    setElementsDisplay(['queued-state', 'stage-checklist', 'section-progress'], 'none');
+    setElementsDisplay(['completed-state'], 'block');
+    const link = document.getElementById('view-report-link');
+    if (link) link.href = `/documents/${documentId}/report`;
+    setTimeout(() => {
+        window.location.href = `/documents/${documentId}/report`;
+    }, 4000);
 }
 
 function stopPolling() {

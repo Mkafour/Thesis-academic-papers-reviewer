@@ -72,7 +72,7 @@ async def create_project(
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
     # Validate inputs
-    if level not in ("MSc", "PhD"):
+    if level not in ("Diploma", "BSc", "MSc", "PhD"):
         raise HTTPException(status_code=400, detail="Invalid level")
     if not title.strip() or not discipline.strip():
         raise HTTPException(status_code=400, detail="Title and discipline are required")

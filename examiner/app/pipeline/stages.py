@@ -53,4 +53,6 @@ class SegmentStage(Stage):
 
 def default_stages() -> List[Stage]:
     from app.pipeline.ledger import ExtractLedgerStage
-    return [IngestStage(), SegmentStage(), ExtractLedgerStage()]
+    from app.pipeline.audit_checks import AssembleReportStage, CrossCheckStage, RuleChecksStage, VerifyStage
+    return [IngestStage(), SegmentStage(), ExtractLedgerStage(), RuleChecksStage(), CrossCheckStage(),
+            VerifyStage(), AssembleReportStage()]

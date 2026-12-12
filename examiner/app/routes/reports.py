@@ -40,6 +40,7 @@ async def report_page(request: Request, document_id: str, user_id: str = Depends
 
     report_service = ServiceFactory.report_service()
     report = await report_service.get_report(user_id, document_id, filters)
+    ledger = await document_service.get_ledger(user_id, document_id)
 
     response = templates.TemplateResponse(
         "report.html",
@@ -50,6 +51,7 @@ async def report_page(request: Request, document_id: str, user_id: str = Depends
             "document": document,
             "project": project,
             "report": report,
+            "spine": ledger.spine if ledger else None,
         },
     )
     return response

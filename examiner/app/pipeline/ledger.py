@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import secrets
 import time
 from typing import Dict, List, Literal, Optional, Tuple
 
@@ -144,9 +145,10 @@ class ExtractLedgerStage(Stage):
         await ctx.set_progress(0, len(chunks))
         counters: Dict[str, int] = {}
         skipped = 0
+        nonce = secrets.token_hex(8)  # one boundary marker per job, unknown to the document's author
         version = f"{PROMPT_VERSION}:{model}"[:20]
         for i, chunk in enumerate(chunks):
-            picks = await self._picks(ctx, chunk, model)
+            picks = await self._picks(ctx, chunk, model, nonce)
             if picks is None:
                 skipped += 1
             else:
@@ -157,7 +159,7 @@ class ExtractLedgerStage(Stage):
         if chunks and skipped * 2 > len(chunks):
             raise StageError("extraction_failed")
 
-    async def _picks(self, ctx: StageContext, chunk: Chunk, model: str) -> Optional[List[Tuple[str, int]]]:
+    async def _picks(self, ctx: StageContext, chunk: Chunk, model: str, nonce: str) -> Optional[List[Tuple[str, int]]]:
         sf = ctx.session_factory
         digest = _sha(chunk.numbered())
         key = f"{STAGE_NAME}:{STAGE_VERSION}:{digest}:{PROMPT_VERSION}:{model}"
@@ -165,7 +167,7 @@ class ExtractLedgerStage(Stage):
         if cached is not None:
             return [(str(p["kind"]), int(p["sentence"])) for p in cached.get("items", [])]
 
-        system, user = build_prompt(TASK, f"Section title: {chunk.title}\n{chunk.numbered()}")
+        system, user = build_prompt(TASK, f"Section title: {chunk.title}\n{chunk.numbered()}", nonce=nonce)
         started = time.perf_counter()
         try:
             result = await ctx.gateway.complete(

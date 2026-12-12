@@ -16,7 +16,7 @@
 {% set is_queued = (job_status == "queued") %}
 
 <div class="progress-header">
-    <h1 class="progress-title">Audit Progress</h1>
+    <h1 class="progress-title">Audit Progress <span class="progress-spinner" id="progress-spinner" aria-hidden="true"></span></h1>
     <p class="progress-meta">{{ document.file_name }} — Version {{ document.version_no }}</p>
 </div>
 
@@ -51,14 +51,21 @@
     </div>
 </div>
 
+<!-- Completed state -->
+<div class="completed-state" id="completed-state" style="display: none;">
+    <h2>Your audit is ready</h2>
+    <p>We've finished reviewing your dissertation. Taking you to the report now.</p>
+    <a href="#" id="view-report-link" class="button button-primary">View report</a>
+</div>
+
 <!-- Failure states (NEW UI-5) -->
 <div class="failure-state" id="failure-state" style="display: none;">
     <h2 id="failure-title">Audit could not complete</h2>
     <p id="failure-message"></p>
     <div class="failure-actions">
         <a href="/projects/{{ project.id }}" class="button button-primary">Back to project</a>
-        <button type="button" class="button button-ghost" onclick="location.reload()">Retry</button>
     </div>
+    <p class="failure-hint">From there you can press Analyse again.</p>
 </div>
 {% endblock %}
 

@@ -55,3 +55,9 @@ def test_ellipsis_fragments_must_appear_in_order():
     text = "We surveyed students at three universities and found that sleep predicted grades."
     assert quote_in_text("We surveyed students ... sleep predicted grades", text)
     assert not quote_in_text("sleep predicted grades ... We surveyed students", text)
+
+
+def test_a_given_nonce_is_used_in_the_markers():
+    system, user = build_prompt("t", "BODY", nonce="abc123")
+    assert "<<<DATA abc123>>>" in system and "<<<END DATA abc123>>>" in user
+    assert build_prompt("t", "BODY", nonce="abc123")[0] == system  # same job, same system prompt

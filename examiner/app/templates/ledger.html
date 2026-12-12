@@ -1,109 +1,64 @@
-<!-- Phase UI-5: Ledger page — extracted ledger items grouped by kind with spine at top -->
+<!-- What the audit understood: the extracted ledger, with the summary spine at the top -->
 {% extends "base.html" %}
 
-{% block title %}Ledger — {{ document.file_name }} — Examiner{% endblock %}
+{% block title %}What the Audit Understood — {{ document.file_name }} — Examiner{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div>
-        <h1>Extracted Ledger</h1>
+        <h1>What the Audit Understood</h1>
         <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ document.file_name }} — Version {{ document.version_no }}</p>
     </div>
-    <a href="/documents/{{ document.id }}/outline" class="button button-ghost button-sm">← Back to outline</a>
+    <a href="/documents/{{ document.id }}/report" class="button button-ghost button-sm">← Back to report</a>
 </div>
 
-<!-- Spine at top -->
+<p class="ledger-intro">This is everything the audit identified in your dissertation — your objectives, questions, methods, findings and claims. If something here looks wrong or is missing, that part of your document may have been misread; check it against your actual text.</p>
+
+{% set spine = ledger.spine %}
+{% if spine %}
 <section class="spine" aria-labelledby="spine-heading">
-    <h2 id="spine-heading">Spine <span class="badge badge-neutral">{{ ledger.spine.token_count }} tokens</span></h2>
-    
+    <h2 id="spine-heading">Summary</h2>
     <div class="spine-grid">
-        <div class="spine-section">
-            <h3>Research Questions</h3>
-            <ol>
-                {% for rq in ledger.spine.research_questions %}
-                <li>{{ rq }}</li>
-                {% endfor %}
-            </ol>
-        </div>
-        <div class="spine-section">
-            <h3>Objectives</h3>
-            <ol>
-                {% for obj in ledger.spine.objectives %}
-                <li>{{ obj }}</li>
-                {% endfor %}
-            </ol>
-        </div>
-        <div class="spine-section">
-            <h3>Design</h3>
-            <p>{{ ledger.spine.design }}</p>
-        </div>
-        <div class="spine-section">
-            <h3>Sampling</h3>
-            <p>{{ ledger.spine.sampling }}</p>
-        </div>
-        <div class="spine-section">
-            <h3>Key Findings</h3>
-            <ol>
-                {% for kf in ledger.spine.key_findings %}
-                <li>{{ kf }}</li>
-                {% endfor %}
-            </ol>
-        </div>
-        <div class="spine-section">
-            <h3>Conclusions</h3>
-            <ol>
-                {% for c in ledger.spine.conclusions %}
-                <li>{{ c }}</li>
-                {% endfor %}
-            </ol>
-        </div>
-        <div class="spine-section">
-            <h3>Recommendations</h3>
-            <ol>
-                {% for r in ledger.spine.recommendations %}
-                <li>{{ r }}</li>
-                {% endfor %}
-            </ol>
-        </div>
+        {% if spine.objectives %}<div class="spine-section"><h3>Objectives</h3><ol>{% for o in spine.objectives %}<li>{{ o }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.research_questions %}<div class="spine-section"><h3>Research questions</h3><ol>{% for q in spine.research_questions %}<li>{{ q }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.hypotheses %}<div class="spine-section"><h3>Hypotheses</h3><ol>{% for h in spine.hypotheses %}<li>{{ h }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.design %}<div class="spine-section"><h3>Design</h3><p>{{ spine.design }}</p></div>{% endif %}
+        {% if spine.sampling %}<div class="spine-section"><h3>Sampling</h3><p>{{ spine.sampling }}</p></div>{% endif %}
+        {% if spine.sample_size %}<div class="spine-section"><h3>Sample size</h3><p>{{ spine.sample_size }}</p></div>{% endif %}
+        {% if spine.analysis_method %}<div class="spine-section"><h3>Analysis method</h3><p>{{ spine.analysis_method }}</p></div>{% endif %}
+        {% if spine.key_findings %}<div class="spine-section"><h3>Key findings</h3><ol>{% for f in spine.key_findings %}<li>{{ f }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.key_claims %}<div class="spine-section"><h3>Key claims</h3><ol>{% for c in spine.key_claims %}<li>{{ c }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.recommendations %}<div class="spine-section"><h3>Recommendations</h3><ol>{% for r in spine.recommendations %}<li>{{ r }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.theories %}<div class="spine-section"><h3>Theories</h3><ol>{% for t in spine.theories %}<li>{{ t }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if spine.limitations %}<div class="spine-section"><h3>Limitations</h3><ol>{% for l in spine.limitations %}<li>{{ l }}</li>{% endfor %}</ol></div>{% endif %}
     </div>
 </section>
+{% endif %}
 
-<!-- Ledger items grouped by kind -->
 <section class="ledger-items" aria-labelledby="ledger-heading">
-    <h2 id="ledger-heading">Ledger Items</h2>
-    
-    {% for kind in ledger.kinds_order %}
+    <h2 id="ledger-heading">Every sentence identified</h2>
+    {% set kinds = ledger.kinds_order if ledger.kinds_order else (ledger.items_by_kind.keys() | list) %}
+    {% for kind in kinds %}
     {% set items = ledger.items_by_kind.get(kind, []) %}
     {% if items %}
     <div class="ledger-kind-group">
-        <h3 class="ledger-kind-title">{{ kind|capitalize }}s <span class="badge badge-neutral">{{ items|length }}</span></h3>
+        <h3 class="ledger-kind-title">{{ kind|replace('_', ' ')|capitalize }} <span class="badge badge-neutral">{{ items|length }}</span></h3>
         <div class="ledger-kind-items">
             {% for item in items %}
             <article class="ledger-item">
                 <header class="ledger-item-header">
                     <span class="ledger-item-label">{{ item.label }}</span>
-                    <span class="ledger-item-kind badge badge-neutral">{{ item.kind }}</span>
+                    {% if item.section_title %}<span class="ledger-item-section">{{ item.section_title }}</span>{% endif %}
                 </header>
-                <div class="ledger-item-body">
-                    <p class="ledger-item-text">{{ item.text }}</p>
-                    <div class="ledger-item-meta">
-                        <span class="ledger-item-section">Section {{ item.section_id }}</span>
-                        <span class="ledger-item-normalised">Normalised: {{ item.normalised_value }}</span>
-                        {% if item.canonical_value and item.canonical_value != item.normalised_value %}
-                        <span class="ledger-item-canonical">Canonical: {{ item.canonical_value }}</span>
-                        {% endif %}
-                    </div>
-                </div>
+                <p class="ledger-item-text">{{ item.text or item.normalised_value }}</p>
             </article>
             {% endfor %}
         </div>
     </div>
     {% endif %}
     {% endfor %}
+    {% if not ledger.items_by_kind %}
+    <p class="ledger-empty">The audit did not identify any items in this document.</p>
+    {% endif %}
 </section>
-
-<div style="margin-top: var(--space-xl); text-align: center;">
-    <a href="/documents/{{ document.id }}/outline" class="button button-ghost">Back to outline</a>
-    <a href="/documents/{{ document.id }}/analyze" class="button button-primary" style="margin-left: var(--space-sm);">Run audit</a>
-</div>
 {% endblock %}

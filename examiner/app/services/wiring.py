@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.services.document_service import RealDocumentService
 from app.services.factory import ServiceFactory
 from app.services.project_service import RealProjectService
+from app.services.report_service import RealReportService
 
 
 def use_real_services(session_factory: Optional[Callable[[], Session]] = None) -> None:
@@ -16,3 +17,4 @@ def use_real_services(session_factory: Optional[Callable[[], Session]] = None) -
         session_factory = SessionLocal
     ServiceFactory.set_project_service(RealProjectService(session_factory))
     ServiceFactory.set_document_service(RealDocumentService(session_factory))
+    ServiceFactory.set_report_service(RealReportService(session_factory))

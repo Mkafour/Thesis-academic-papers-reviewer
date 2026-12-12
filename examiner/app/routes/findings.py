@@ -26,7 +26,7 @@ async def finding_action(
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
     # Validate status
-    valid_statuses = {"acknowledged", "disputed", "dismissed"}
+    valid_statuses = {"open", "acknowledged", "disputed", "dismissed"}
     if status not in valid_statuses:
         raise HTTPException(status_code=400, detail="Invalid status")
 

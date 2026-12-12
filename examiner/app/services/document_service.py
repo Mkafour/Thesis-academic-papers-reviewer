@@ -142,9 +142,11 @@ class RealDocumentService:
             doc = DocumentRepository(db, user_id).get_with_sections_and_ledger(document_id)
             if doc is None:
                 return None
+            titles = {sec.id: sec.title for sec in doc.sections}
             items_by_kind: Dict[str, List[LedgerItemView]] = {}
             for item in doc.ledger_items:
-                items_by_kind.setdefault(item.kind.value, []).append(self._ledger_item_view(item))
+                items_by_kind.setdefault(item.kind.value, []).append(
+                    self._ledger_item_view(item, titles.get(item.section_id, "")))
             return LedgerView(
                 document_id=document_id,
                 spine=self._build_spine(doc.ledger_items),
@@ -185,13 +187,15 @@ class RealDocumentService:
         )
 
     @staticmethod
-    def _ledger_item_view(item: LedgerItem) -> LedgerItemView:
+    def _ledger_item_view(item: LedgerItem, section_title: str = "") -> LedgerItemView:
         return LedgerItemView(
             id=item.id,
             kind=item.kind.value,
             label=item.label,
+            text=item.text,
             normalised_value=item.normalised_value,
             section_id=item.section_id,
+            section_title=section_title,
             extractor_version=item.extractor_version,
         )
 

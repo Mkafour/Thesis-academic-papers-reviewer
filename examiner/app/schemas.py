@@ -29,7 +29,7 @@ class DemoBannerView(BaseModel):
 class ProjectCreate(BaseModel):
     """Form data for creating a project."""
     title: str = Field(..., min_length=1, max_length=200)
-    level: Literal["MSc", "PhD"]
+    level: Literal["Diploma", "BSc", "MSc", "PhD"]
     discipline: str = Field(..., min_length=1, max_length=100)
 
 
@@ -97,8 +97,10 @@ class LedgerItemView(BaseModel):
     id: str
     kind: str
     label: str
+    text: str = ""
     normalised_value: str
     section_id: str
+    section_title: str = ""
     extractor_version: str
 
 
@@ -123,6 +125,7 @@ class LedgerView(BaseModel):
     document_id: str
     spine: SpineView
     items_by_kind: Dict[str, List[LedgerItemView]]
+    kinds_order: List[str] = []
 
 
 class JobStatusView(BaseModel):
@@ -146,6 +149,7 @@ class AnalyzeRequest(BaseModel):
 class FindingView(BaseModel):
     """Finding for report display."""
     id: str
+    document_id: Optional[str] = None
     category: str
     type: str
     severity: str
