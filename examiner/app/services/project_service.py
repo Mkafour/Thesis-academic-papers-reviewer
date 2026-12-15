@@ -53,9 +53,14 @@ class RealProjectService:
             project = repo.get(project_id)
             if project is None:
                 return False
+            storage_keys = [d.storage_key for d in project.documents if d.storage_key]
             db.delete(project)  # ORM cascade removes documents, sections, findings, jobs
             db.commit()
-            return True
+        from app.config import settings
+        from app.services.parsing import _storage_dir
+        for key in storage_keys:
+            (_storage_dir(settings.STORAGE_DIR) / key).unlink(missing_ok=True)
+        return True
 
     @staticmethod
     def _to_view(project: Project) -> ProjectView:

@@ -17,7 +17,8 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/documents/{document_id}/outline", response_class=HTMLResponse)
 async def outline_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Outline page with correction fields and Run audit button."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"document"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)
@@ -56,7 +57,8 @@ async def outline_page(request: Request, document_id: str, user_id: str = Depend
 @router.get("/documents/{document_id}/ledger", response_class=HTMLResponse)
 async def ledger_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Ledger page — extracted ledger items grouped by kind with spine at top."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"document"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)
@@ -156,7 +158,8 @@ async def start_analysis(
 @router.get("/documents/{document_id}/progress", response_class=HTMLResponse)
 async def progress_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Progress page with stage checklist and polling."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"document"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)

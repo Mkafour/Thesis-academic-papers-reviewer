@@ -26,7 +26,8 @@ async def login_page(request: Request):
         # For now, return 404 since dev login is only for development
         raise HTTPException(status_code=404, detail="Not found")
 
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=False)  # auth pages touch no analysed data
+    request.state.demo_banner = demo_banner
     # Generate CSRF token for the login form
     response = templates.TemplateResponse(
         "login.html",

@@ -96,7 +96,32 @@ def parse_document_sync(session_factory: SessionFactory, document_id: str, stora
             logger.exception("Unexpected parse error", extra={"document_id": document_id})
             _fail(session_factory, document_id, "parse_failed")
             return DocumentStatus.FAILED.value
+        _evict_old_versions(session_factory, document_id, storage_dir)
         return DocumentStatus.OUTLINE_READY.value
+
+
+def _evict_old_versions(session_factory: SessionFactory, document_id: str, storage_dir=None, keep: int = 2) -> None:
+    """Once a document has parsed successfully, drop the oldest version(s) of its project beyond
+    `keep` — so there is always at least one prior, already-analysed document to fall back on, and
+    a bad upload (which never reaches here) can never evict a good one. A document stuck at FAILED
+    never counts toward the kept total and is never evicted by this."""
+    with session_factory() as db:
+        doc = db.get(Document, document_id)
+        if doc is None:
+            return
+        kept = list(db.scalars(
+            select(Document)
+            .where(Document.project_id == doc.project_id, Document.owner_id == doc.owner_id,
+                  Document.status != DocumentStatus.FAILED)
+            .order_by(Document.version_no.desc())
+        ))
+        stale = kept[keep:]
+        stale_keys = [d.storage_key for d in stale]
+        for d in stale:
+            db.delete(d)  # cascades to its sections, ledger items, findings and jobs
+        db.commit()
+    for key in stale_keys:
+        (_storage_dir(storage_dir) / key).unlink(missing_ok=True)
 
 
 def recover_unparsed_sync(session_factory: SessionFactory, storage_dir=None) -> int:

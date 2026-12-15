@@ -1,4 +1,4 @@
-<!-- Phase UI-3: Stage checklist with progress.js polling -->
+<!-- Audit progress: stage checklist, overall percentage, and terminal states -->
 {% extends "base.html" %}
 
 {% block title %}Audit Progress — {{ document.file_name }} — Examiner{% endblock %}
@@ -9,7 +9,7 @@
     ("segment", 2, "Segment — Split into chapters/sections, compute stable keys"),
     ("extract_ledger", 3, "Extract Ledger — LLM extracts objectives, questions, methods, claims"),
     ("rule_checks", 4, "Rule Checks — Deterministic checks (objectives, citations, certainty, design)"),
-    ("cross_check", 5, "Cross-Check — LLM alignment, contradictions, methods fit"),
+    ("cross_check", 5, "Cross-Check — consistency checks across the document"),
     ("verify", 6, "Verify — Verbatim quote validation against document text"),
     ("assemble_report", 7, "Assemble Report — Rank findings, severity bands, final report")
 ] %}
@@ -20,19 +20,17 @@
     <p class="progress-meta">{{ document.file_name }} — Version {{ document.version_no }}</p>
 </div>
 
-<!-- Queued state (NEW UI-5) -->
-<div class="queued-state" id="queued-state"{% if not is_queued %} style="display: none;"{% endif %}>
+<div class="queued-state{% if not is_queued %} hidden{% endif %}" id="queued-state">
     <h2>Your audit is queued</h2>
-    <p class="queued-position">Position in queue: <strong id="queue-position">{{ queue_position }}</strong></p>
-    <p class="queued-wait">Estimated wait: <strong id="estimated-wait">{{ estimated_wait }}</strong></p>
-    <div class="queued-progress-bar">
-        <div class="queued-progress-fill" id="queued-progress-fill" style="width: {{ queue_progress }}%;"></div>
-    </div>
-    <p class="queued-note">This page will refresh automatically. You can safely leave and come back later.</p>
+    <p class="queued-note">It will start in a few moments. You can safely leave this page and come back later.</p>
 </div>
 
-<!-- Running/Completed state -->
-<div class="stage-checklist" id="stage-checklist"{% if is_queued %} style="display: none;"{% endif %}>
+<div class="overall-progress{% if is_queued %} hidden{% endif %}" id="overall-progress">
+    <div class="overall-progress-bar"><div class="overall-progress-fill pct-0" id="overall-progress-fill"></div></div>
+    <p class="overall-progress-label"><span id="overall-progress-percent">0</span>% complete<span id="eta-text"></span></p>
+</div>
+
+<div class="stage-checklist{% if is_queued %} hidden{% endif %}" id="stage-checklist">
     {% for key, num, label in stages %}
     <div class="stage-item pending" data-stage="{{ key }}">
         <div class="stage-icon pending">{{ num }}</div>
@@ -42,24 +40,13 @@
     {% endfor %}
 </div>
 
-<!-- Section progress (NEW UI-5: "section X of Y") -->
-<div class="section-progress" id="section-progress" style="display: none;">
-    <h3>Section Progress</h3>
-    <p>Processing section <strong id="current-section-num">0</strong> of <strong id="total-sections">0</strong>: <span id="current-section-name">—</span></p>
-    <div class="section-progress-bar">
-        <div class="section-progress-fill" id="section-progress-fill" style="width: 0%;"></div>
-    </div>
-</div>
-
-<!-- Completed state -->
-<div class="completed-state" id="completed-state" style="display: none;">
+<div class="completed-state hidden" id="completed-state">
     <h2>Your audit is ready</h2>
     <p>We've finished reviewing your dissertation. Taking you to the report now.</p>
     <a href="#" id="view-report-link" class="button button-primary">View report</a>
 </div>
 
-<!-- Failure states (NEW UI-5) -->
-<div class="failure-state" id="failure-state" style="display: none;">
+<div class="failure-state hidden" id="failure-state">
     <h2 id="failure-title">Audit could not complete</h2>
     <p id="failure-message"></p>
     <div class="failure-actions">
@@ -70,12 +57,11 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/progress.js"></script>
-<script>
-    const jobId = {{ job_id }};
-    const documentId = {{ document.id }};
-    const projectId = {{ project.id }};
-    // Initialize progress polling
+<script src="/static/progress.js" nonce="{{ request.state.csp_nonce }}"></script>
+<script nonce="{{ request.state.csp_nonce }}">
+    const jobId = "{{ job_id }}";
+    const documentId = "{{ document.id }}";
+    const projectId = "{{ project.id }}";
     initProgressPolling(jobId, documentId, projectId);
 </script>
 {% endblock %}

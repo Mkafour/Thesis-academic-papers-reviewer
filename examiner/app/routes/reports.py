@@ -16,7 +16,8 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/documents/{document_id}/report", response_class=HTMLResponse)
 async def report_page(request: Request, document_id: str, user_id: str = Depends(require_user)):
     """Report page with filters and findings."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"report", "document"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)

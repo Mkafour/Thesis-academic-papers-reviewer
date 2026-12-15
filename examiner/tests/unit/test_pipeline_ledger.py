@@ -171,3 +171,67 @@ async def test_all_chunks_of_one_job_share_the_same_system_prompt(sf):
     await run(sf, job, provider, ExtractLedgerStage(max_chunk_tokens=100))
     assert len(provider.calls) == 2
     assert provider.calls[0]["system"] == provider.calls[1]["system"]
+
+
+def test_allowed_kinds_for_recognises_common_section_roles():
+    from app.pipeline.ledger import allowed_kinds_for
+    assert allowed_kinds_for("1.1 Background to the Study") == {"objective", "research_question", "hypothesis", "theory"}
+    assert allowed_kinds_for("3.2 Research Design and Sampling") == {"design", "sampling", "sample_size", "instrument", "analysis_method"}
+    assert allowed_kinds_for("Chapter 4: Results") == {"finding", "claim"}
+    assert allowed_kinds_for("Chapter 1") is None  # generic title: no restriction, nothing gets silently missed
+
+
+@pytest.mark.asyncio
+async def test_near_duplicate_restatements_across_sections_collapse_to_one(sf):
+    doc_id = str(uuid4())
+    abstract_text = (
+        "This study proposes the development of an explainable machine learning framework "
+        "for predicting high-growth potential among retail SMEs operating in Nairobi, Kiambu, "
+        "and Machakos counties in Kenya. The framework aims to help small business owners and "
+        "policy makers understand firm growth drivers across urban and peri-urban markets."
+    )
+    problem_text = (
+        "This study seeks to address this gap by developing an explainable machine learning "
+        "decision-support framework capable of predicting the growth potential of retail SMEs "
+        "operating in Nairobi, Kiambu, and Machakos counties using primary survey data. "
+        "Addressing this gap helps business owners and policy makers understand firm growth drivers."
+    )
+    with sf() as db:
+        db.add(Document(id=doc_id, project_id="p", owner_id="u", version_no=next(_counter),
+                        storage_key=str(uuid4()), file_hash="h", status=DocumentStatus.ANALYSING))
+        db.add(Section(document_id=doc_id, kind="chapter", title="Abstract", order=0,
+                       text=abstract_text, text_hash="a", stable_key="abstract"))
+        db.add(Section(document_id=doc_id, kind="chapter", title="1.2 Statement of the Problem", order=1,
+                       text=problem_text, text_hash="b", stable_key="problem"))
+        db.commit()
+    job_id = new_job(sf, doc_id)
+    provider = MockProvider({"extract_ledger": lambda s, u: {"items": [{"kind": "objective", "sentence": 1}]}})
+    assert await run(sf, job_id, provider) == "completed"
+    assert len(items(sf, doc_id)) == 1  # the restated objective in the second section was recognised and dropped
+
+
+@pytest.mark.asyncio
+async def test_implausible_spike_is_capped(sf):
+    topics = ["remote work and team cohesion in technology firms", "mobile money adoption among smallholder farmers",
+              "employee turnover trends in the retail sector", "urban water scarcity management strategies",
+              "digital literacy levels among elderly citizens", "the impact of microfinance on women entrepreneurs",
+              "renewable energy uptake in rural households", "customer loyalty programs in the banking industry",
+              "road safety awareness among boda boda riders", "food security challenges in arid regions",
+              "online learning adoption during school closures", "waste management in informal settlements",
+              "healthcare access barriers in rural clinics", "social media use among university students",
+              "supply chain disruptions in manufacturing firms", "financial inclusion through mobile banking",
+              "workplace diversity and inclusion policies", "tourism recovery strategies after the pandemic",
+              "air pollution levels in industrial zones", "youth unemployment interventions in urban centres"]
+    doc_id = str(uuid4())
+    text = " ".join(f"The aim of this study is to examine {t}." for t in topics)
+    with sf() as db:
+        db.add(Document(id=doc_id, project_id="p", owner_id="u", version_no=next(_counter),
+                        storage_key=str(uuid4()), file_hash="h", status=DocumentStatus.ANALYSING))
+        db.add(Section(document_id=doc_id, kind="chapter", title="Chapter 1", order=0,
+                       text=text, text_hash="x", stable_key="ch1"))
+        db.commit()
+    job_id = new_job(sf, doc_id)
+    picks = {"items": [{"kind": "objective", "sentence": i} for i in range(1, len(topics) + 1)]}
+    provider = MockProvider({"extract_ledger": lambda s, u: picks})
+    assert await run(sf, job_id, provider) == "completed"
+    assert 1 < len(items(sf, doc_id)) <= 15  # genuinely distinct objectives are kept, up to the cap

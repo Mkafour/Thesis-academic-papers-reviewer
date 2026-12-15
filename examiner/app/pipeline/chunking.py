@@ -13,11 +13,22 @@ from typing import Iterable, List
 from app.llm.types import estimate_tokens
 
 _ABBREV = {"e.g", "i.e", "etc", "al", "fig", "figs", "eq", "eqs", "no", "nos", "vs", "dr", "mr", "mrs", "ms",
-           "prof", "cf", "approx", "ca", "sec", "ch", "pp", "p", "vol", "ed", "eds", "st", "inc", "ltd", "et", "resp"}
+           "prof", "cf", "approx", "ca", "sec", "ch", "pp", "p", "vol", "ed", "eds", "st", "inc", "ltd", "et", "resp",
+           "ph.d", "d"}
 _CANDIDATE = re.compile(
     r'[.!?]+["\u201d\u2019)\]]*\s+(?=["\u201c\u2018(\[]*[A-Z0-9]|\[(?:figure|equation)\])')
 _TRAIL = '.!?"\u201d\u2019)]'
 _QUOTES = '"\u201d\u2019)]'
+_ORPHAN_FRAGMENT = re.compile(r"^[\s)\]}\.,;:!?0-9–—-]+$")
+
+
+def _is_fragment(sentence: str) -> bool:
+    """Reject stray fragments like '1995).' that contain no real words."""
+    stripped = sentence.strip()
+    if not stripped:
+        return True
+    has_word = bool(re.search(r"[A-Za-z]{3,}", stripped))
+    return not has_word and bool(_ORPHAN_FRAGMENT.match(stripped))
 
 
 def split_sentences(text: str) -> List[str]:
@@ -34,10 +45,12 @@ def split_sentences(text: str) -> List[str]:
                 bare = candidate.rsplit(None, 1)[-1].rstrip(_TRAIL)
                 if bare.lower() in _ABBREV or re.fullmatch(r"[A-Z]", bare):
                     continue  # abbreviation or initial: not a sentence end
-            sentences.append(candidate.strip())
+            cleaned = candidate.strip()
+            if not _is_fragment(cleaned):
+                sentences.append(cleaned)
             start = m.end()
         tail = para[start:].strip()
-        if tail:
+        if tail and not _is_fragment(tail):
             sentences.append(tail)
     return sentences
 

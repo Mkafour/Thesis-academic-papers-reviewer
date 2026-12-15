@@ -17,7 +17,10 @@ from app.pipeline.chunking import split_sentences
 from app.pipeline.citations import CitationAnalysis, InText, sentence_with
 
 NON_BODY = {"references", "front_matter", "acknowledgements", "appendix"}
-ABSENCE_TYPES = {"no_objectives_or_questions", "no_limitations", "no_theory", "no_reference_list", "no_academic_content_detected"}
+ABSENCE_TYPES = {
+    "no_objectives_or_questions", "no_limitations", "no_theory", "no_reference_list",
+    "no_academic_content_detected", "objective_alignment_unclear",
+}
 PROMPT_VERSION = "rules-v1"
 
 
@@ -142,7 +145,7 @@ def ledger_rules(policy: Policy, ledger: List[LedgerData], sections: List[Sectio
             ev("recommendation"), "Which of your results supports each recommendation?"))
     questions = len(by.get("objective", [])) + len(by.get("research_question", []))
     results = len(by.get("finding", []))
-    if questions >= 2 and 0 < results < questions:
+    if questions >= 2 and results > 0 and questions >= 2 * results:
         out.append(FindingDraft(
             "consistency", "questions_outnumber_findings", "low", 0.4,
             f"{questions} objectives or questions were identified but only {results} result"

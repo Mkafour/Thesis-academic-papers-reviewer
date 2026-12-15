@@ -20,16 +20,17 @@
 {% if spine %}
 <div class="report-glance">
     <h2>Your study at a glance</h2>
-    <p class="glance-note">This is what the audit understood your dissertation to say. If something here is wrong, check <a href="/documents/{{ document.id }}/ledger">what the audit understood</a> in full.</p>
+    <p class="glance-note">This is what the audit understood your dissertation to say.</p>
     <dl class="glance-grid">
-        {% if spine.objectives %}<dt>Objectives</dt><dd><ul>{% for o in spine.objectives %}<li>{{ o }}</li>{% endfor %}</ul></dd>{% endif %}
-        {% if spine.research_questions %}<dt>Research questions</dt><dd><ul>{% for q in spine.research_questions %}<li>{{ q }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if spine.objectives %}<dt>Objectives</dt><dd><ul>{% for o in spine.objectives[:3] %}<li>{{ o }}</li>{% endfor %}</ul>{% if spine.objectives|length > 3 %}<p class="glance-more">+{{ spine.objectives|length - 3 }} more</p>{% endif %}</dd>{% endif %}
+        {% if spine.research_questions %}<dt>Research questions</dt><dd><ul>{% for q in spine.research_questions[:3] %}<li>{{ q }}</li>{% endfor %}</ul>{% if spine.research_questions|length > 3 %}<p class="glance-more">+{{ spine.research_questions|length - 3 }} more</p>{% endif %}</dd>{% endif %}
         {% if spine.design %}<dt>Design</dt><dd>{{ spine.design }}</dd>{% endif %}
         {% if spine.sample_size %}<dt>Sample</dt><dd>{{ spine.sample_size }}</dd>{% endif %}
         {% if spine.analysis_method %}<dt>Analysis method</dt><dd>{{ spine.analysis_method }}</dd>{% endif %}
-        {% if spine.key_findings %}<dt>Key findings</dt><dd><ul>{% for f in spine.key_findings %}<li>{{ f }}</li>{% endfor %}</ul></dd>{% endif %}
-        {% if spine.limitations %}<dt>Limitations</dt><dd><ul>{% for l in spine.limitations %}<li>{{ l }}</li>{% endfor %}</ul></dd>{% endif %}
+        {% if spine.key_findings %}<dt>Key findings</dt><dd><ul>{% for f in spine.key_findings[:3] %}<li>{{ f }}</li>{% endfor %}</ul>{% if spine.key_findings|length > 3 %}<p class="glance-more">+{{ spine.key_findings|length - 3 }} more</p>{% endif %}</dd>{% endif %}
+        {% if spine.limitations %}<dt>Limitations</dt><dd><ul>{% for l in spine.limitations[:3] %}<li>{{ l }}</li>{% endfor %}</ul>{% if spine.limitations|length > 3 %}<p class="glance-more">+{{ spine.limitations|length - 3 }} more</p>{% endif %}</dd>{% endif %}
     </dl>
+    <a href="/documents/{{ document.id }}/ledger" class="glance-readmore">Read more — see everything the audit understood →</a>
 </div>
 {% endif %}
 

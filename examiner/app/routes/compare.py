@@ -22,7 +22,8 @@ async def compare_page(
     user_id: str = Depends(require_user),
 ):
     """Compare versions page with demo data."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"compare"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)

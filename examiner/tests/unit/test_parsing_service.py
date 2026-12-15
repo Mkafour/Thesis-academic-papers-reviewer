@@ -134,3 +134,63 @@ async def test_async_wrapper_runs_in_a_thread(factory, storage, good_docx):
     doc_id = add_doc(factory, storage, good_docx)
     await parse_document(doc_id, factory, storage)
     assert load(factory, doc_id)[0].status == DocumentStatus.OUTLINE_READY
+
+
+def test_evicts_oldest_version_once_a_third_parses_successfully(factory, storage, good_docx):
+    """Keeps at most 2 versions per project. Eviction only runs after a successful parse, so a
+    document stuck at FAILED is never counted and never evicted."""
+    project_id = str(uuid4())
+    owner_id = str(uuid4())
+
+    def add(version_no, status, content=None):
+        key = str(uuid4())
+        if content is not None:
+            (storage / key).write_bytes(content)
+        with factory() as db:
+            doc = Document(project_id=project_id, owner_id=owner_id, version_no=version_no,
+                           file_name=f"v{version_no}.docx", storage_key=key, file_hash="0" * 64, status=status)
+            db.add(doc)
+            db.commit()
+            db.refresh(doc)
+            return doc.id, key
+
+    v1_id, v1_key = add(1, DocumentStatus.OUTLINE_READY, content=good_docx)
+    v2_id, v2_key = add(2, DocumentStatus.OUTLINE_READY, content=good_docx)
+    v3_id, v3_key = add(3, DocumentStatus.UPLOADED, content=good_docx)
+
+    assert parse_document_sync(factory, v3_id, storage) == DocumentStatus.OUTLINE_READY.value
+
+    with factory() as db:
+        assert db.get(Document, v1_id) is None  # oldest version evicted
+        assert db.get(Document, v2_id) is not None
+        assert db.get(Document, v3_id) is not None
+    assert not (storage / v1_key).exists()
+    assert (storage / v2_key).exists()
+    assert (storage / v3_key).exists()
+
+
+def test_a_failed_parse_evicts_nothing(factory, storage, good_docx):
+    project_id = str(uuid4())
+    owner_id = str(uuid4())
+
+    def add(version_no, status, content=None):
+        key = str(uuid4())
+        if content is not None:
+            (storage / key).write_bytes(content)
+        with factory() as db:
+            doc = Document(project_id=project_id, owner_id=owner_id, version_no=version_no,
+                           file_name=f"v{version_no}.docx", storage_key=key, file_hash="0" * 64, status=status)
+            db.add(doc)
+            db.commit()
+            db.refresh(doc)
+            return doc.id, key
+
+    v1_id, _ = add(1, DocumentStatus.OUTLINE_READY, content=good_docx)
+    v2_id, _ = add(2, DocumentStatus.OUTLINE_READY, content=good_docx)
+    v3_id, _ = add(3, DocumentStatus.UPLOADED, content=None)  # no file on disk: parsing fails
+
+    assert parse_document_sync(factory, v3_id, storage) == DocumentStatus.FAILED.value
+
+    with factory() as db:
+        assert db.get(Document, v1_id) is not None  # nothing evicted: v3 never succeeded
+        assert db.get(Document, v2_id) is not None

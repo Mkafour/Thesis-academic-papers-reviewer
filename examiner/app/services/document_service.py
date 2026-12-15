@@ -53,9 +53,10 @@ class RealDocumentService:
             from sqlalchemy import func, select
             from app.config import settings
             from app.services.errors import QuotaExceeded
+            from app.models import UploadEvent
             day_start = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
-            uploaded_today = db.scalar(select(func.count()).select_from(Document).where(
-                Document.owner_id == user_id, Document.created_at >= day_start)) or 0
+            uploaded_today = db.scalar(select(func.count()).select_from(UploadEvent).where(
+                UploadEvent.owner_id == user_id, UploadEvent.created_at >= day_start)) or 0
             if uploaded_today >= settings.DAILY_UPLOAD_QUOTA:
                 raise QuotaExceeded(f"Daily upload limit reached ({settings.DAILY_UPLOAD_QUOTA}). Try again tomorrow.")
             repo = DocumentRepository(db, user_id)
@@ -71,6 +72,7 @@ class RealDocumentService:
                 status=DocumentStatus.UPLOADED,
             )
             db.add(doc)
+            db.add(UploadEvent(owner_id=user_id))  # counted toward the daily quota forever, even once a version is evicted
             db.commit()
             db.refresh(doc)
             return self._document_view(doc)
@@ -219,6 +221,13 @@ class RealDocumentService:
 
     @staticmethod
     def _job_view(job: Job, queue_position: Optional[int]) -> JobStatusView:
+        eta = None
+        if job.status == JobStatus.RUNNING and job.started_at and job.section_progress_current:
+            from app.pipeline.worker import utcnow
+            elapsed = (utcnow() - job.started_at).total_seconds()
+            remaining = max(job.section_progress_total - job.section_progress_current, 0)
+            if elapsed > 0 and remaining > 0:
+                eta = int((elapsed / job.section_progress_current) * remaining)
         return JobStatusView(
             id=job.id,
             document_id=job.document_id,
@@ -227,6 +236,6 @@ class RealDocumentService:
             section_progress_current=job.section_progress_current or 0,
             section_progress_total=job.section_progress_total or 0,
             queue_position=queue_position,
-            estimated_wait_seconds=None,
+            estimated_wait_seconds=eta,
             error_code=job.error_code,
         )

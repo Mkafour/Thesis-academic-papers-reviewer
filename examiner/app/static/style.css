@@ -828,6 +828,9 @@ main { flex: 1; padding: var(--space-xl) 0; }
     line-height: 1.7;
     max-width: 520px;
 }
+#new-project-form {
+    margin-bottom: var(--space-lg); /* match .projects-grid gap */
+}
 .pr-hero-buttons {
     display: flex;
     align-items: center;
@@ -1341,3 +1344,45 @@ main { flex: 1; padding: var(--space-xl) 0; }
 .ledger-intro { color: var(--color-text-muted); margin-bottom: var(--space-lg); max-width: 60ch; }
 .ledger-empty { color: var(--color-text-muted); }
 .ledger-item-section { font-size: 0.75rem; color: var(--color-text-muted); }
+
+/* B3/UI: overall percentage bar and the active stage's spinner (overrides the earlier pulse animation) */
+.overall-progress { margin-bottom: var(--space-lg); }
+.overall-progress-bar { width: 100%; height: 10px; background: var(--color-border); border-radius: 999px; overflow: hidden; }
+.overall-progress-fill { height: 100%; background: var(--color-primary); transition: width 0.4s ease; }
+.overall-progress-label { margin-top: var(--space-xs); font-size: 0.8125rem; color: var(--color-text-muted); }
+.stage-icon.running {
+    background: var(--color-primary);
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    border-top-color: #fff;
+    animation: progress-spin 0.8s linear infinite;
+}
+
+/* B3/UI: capped glance-box lists and its Read more link */
+.glance-more { font-size: 0.8125rem; color: var(--color-text-muted); margin: 2px 0 0; }
+.glance-readmore { display: inline-block; margin-top: var(--space-sm); font-weight: 600; }
+
+/* B3/UI: CSP forbids inline styles, so visibility and the progress bar width are class-driven */
+.hidden { display: none; }
+.overall-progress-fill { width: 0%; transition: width 0.4s ease; }
+
+.overall-progress-fill.pct-0 { width: 0%; }
+.overall-progress-fill.pct-5 { width: 5%; }
+.overall-progress-fill.pct-10 { width: 10%; }
+.overall-progress-fill.pct-15 { width: 15%; }
+.overall-progress-fill.pct-20 { width: 20%; }
+.overall-progress-fill.pct-25 { width: 25%; }
+.overall-progress-fill.pct-30 { width: 30%; }
+.overall-progress-fill.pct-35 { width: 35%; }
+.overall-progress-fill.pct-40 { width: 40%; }
+.overall-progress-fill.pct-45 { width: 45%; }
+.overall-progress-fill.pct-50 { width: 50%; }
+.overall-progress-fill.pct-55 { width: 55%; }
+.overall-progress-fill.pct-60 { width: 60%; }
+.overall-progress-fill.pct-65 { width: 65%; }
+.overall-progress-fill.pct-70 { width: 70%; }
+.overall-progress-fill.pct-75 { width: 75%; }
+.overall-progress-fill.pct-80 { width: 80%; }
+.overall-progress-fill.pct-85 { width: 85%; }
+.overall-progress-fill.pct-90 { width: 90%; }
+.overall-progress-fill.pct-95 { width: 95%; }
+.overall-progress-fill.pct-100 { width: 100%; }

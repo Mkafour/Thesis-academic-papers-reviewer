@@ -9,9 +9,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import re
 import secrets
 import time
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Dict, List, Literal, Optional, Set, Tuple
 
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
@@ -28,8 +29,8 @@ from app.pipeline.worker import Stage, StageContext, StageError
 logger = logging.getLogger(__name__)
 
 STAGE_NAME = "extract_ledger"
-STAGE_VERSION = "v1"
-PROMPT_VERSION = "v1"
+STAGE_VERSION = "v2"
+PROMPT_VERSION = "v2"
 
 KindName = Literal["objective", "research_question", "hypothesis", "design", "sampling", "sample_size",
                    "instrument", "analysis_method", "finding", "claim", "recommendation", "theory", "limitation"]
@@ -50,21 +51,100 @@ class ChunkExtraction(BaseModel):
     items: List[Pick] = Field(default_factory=list)
 
 
-TASK = """You will read numbered sentences from one section of a dissertation. Pick the sentences that state any of these items:
-- objective: a stated aim or objective of the study
-- research_question: a research question
-- hypothesis: a hypothesis
-- design: the research design (for example survey, experiment, case study, mixed methods)
-- sampling: how participants or data were selected
-- sample_size: the number of participants or cases
-- instrument: a questionnaire, test, interview guide or other tool used
-- analysis_method: a statistical or analytical method
-- finding: a result the study reports
-- claim: a conclusion or claim the author makes
-- recommendation: a recommendation
-- theory: a theory or framework the study is built on
-- limitation: a stated limitation
-Reply with JSON like {"items": [{"kind": "objective", "sentence": 1}]}. Use the sentence numbers shown in square brackets. Pick only sentences that clearly state an item. A sentence may appear under more than one kind. If nothing fits, reply {"items": []}. Do not write any other text."""
+_KIND_DESCRIPTIONS = {
+    "objective": "- objective: an explicit stated aim or goal of this study (not general background context)",
+    "research_question": "- research_question: an explicit research question this study seeks to answer",
+    "hypothesis": "- hypothesis: a hypothesis",
+    "design": "- design: the research design (for example survey, experiment, case study, mixed methods)",
+    "sampling": "- sampling: how participants or data were selected",
+    "sample_size": "- sample_size: the number of participants or cases",
+    "instrument": "- instrument: a questionnaire, test, interview guide or other tool used",
+    "analysis_method": "- analysis_method: a statistical or analytical method",
+    "finding": "- finding: a result the study reports",
+    "claim": "- claim: a conclusion or claim the author makes",
+    "recommendation": "- recommendation: a recommendation",
+    "theory": "- theory: a theory or framework the study is built on",
+    "limitation": "- limitation: a stated limitation",
+}
+
+
+def build_task(allowed: Optional[Set[str]]) -> str:
+    """The extraction task, narrowed to only the kinds this section's role calls for (or all of them if unsure)."""
+    kinds = allowed if allowed else set(KIND_VALUES)
+    lines = "\n".join(_KIND_DESCRIPTIONS[k] for k in KIND_VALUES if k in kinds)
+    return (f"You will read numbered sentences from one section of a dissertation. Pick the sentences that state "
+           f"any of these items:\n{lines}\nReply with JSON like {{\"items\": [{{\"kind\": \"objective\", "
+           f"\"sentence\": 1}}]}}. Use the sentence numbers shown in square brackets. Pick only sentences that "
+           f"clearly state an item. A sentence may appear under more than one kind. If nothing fits, reply "
+           f"{{\"items\": []}}. Do not write any other text.")
+
+
+TASK = build_task(None)  # kept for the dev smoke script, which asks about everything
+
+
+# ---------------------------------------------------------------- section role: which kinds a section calls for
+
+_ROLE_KEYWORDS = {
+    "intro": re.compile(r"\b(abstract|introduction|background|problem statement|statement of the problem)\b", re.I),
+    "methodology": re.compile(r"\b(method|methodology|research design)\b", re.I),
+    "results": re.compile(r"\b(result|finding)s?\b", re.I),
+    "discussion": re.compile(r"\b(discussion|conclusion|recommendation)s?\b", re.I),
+}
+_ROLE_ALLOWED_KINDS = {
+    "intro": {"objective", "research_question", "hypothesis", "theory"},
+    "methodology": {"design", "sampling", "sample_size", "instrument", "analysis_method"},
+    "results": {"finding", "claim"},
+    "discussion": {"claim", "recommendation", "limitation", "theory"},
+}
+
+
+def allowed_kinds_for(title: str) -> Optional[Set[str]]:
+    """The kinds worth asking about for a section with this title, or None if its role is not recognisable
+    (in which case nothing is narrowed, so an unusually-titled chapter is never silently skipped)."""
+    for role, pattern in _ROLE_KEYWORDS.items():
+        if pattern.search(title or ""):
+            return _ROLE_ALLOWED_KINDS[role]
+    return None
+
+
+# ---------------------------------------------------------------- near-duplicate detection
+
+_STOPWORDS = {"the", "a", "an", "of", "to", "in", "on", "for", "and", "or", "is", "are", "was", "were", "this",
+             "that", "these", "those", "study", "research", "with", "by", "as", "at", "from", "be", "will", "it",
+             "its", "which", "using", "about"}
+_PUNCT = ".,;:!?\"'()[]{}-–—"
+MAX_ITEMS_PER_KIND = 15
+
+
+def _significant_words(normalised_text: str) -> Set[str]:
+    words: Set[str] = set()
+    for raw in normalised_text.split():
+        w = raw.strip(_PUNCT)
+        if len(w) > 2 and w not in _STOPWORDS:
+            words.add(w)
+    return words
+
+
+def _numbers(words: Set[str]) -> Set[str]:
+    return {w for w in words if w.isdigit()}
+
+
+def _is_duplicate(words: Set[str], seen: List[Set[str]], threshold: float = 0.6, min_shared: int = 5) -> bool:
+    """True if this looks like a restatement of something already recorded (same idea, different wording),
+    not just two short sentences or items with different numbers."""
+    if len(words) < min_shared:
+        return False
+    nums = _numbers(words)
+    for other in seen:
+        if len(other) < min_shared:
+            continue
+        other_nums = _numbers(other)
+        if nums != other_nums and (nums or other_nums):
+            continue
+        shared = words & other
+        if len(shared) >= min_shared and len(shared) / min(len(words), len(other)) >= threshold:
+            return True
+    return False
 
 
 # ---------------------------------------------------------------- database helpers (synchronous)
@@ -114,15 +194,25 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def build_rows(chunk: Chunk, picks: List[Tuple[str, int]], counters: Dict[str, int]) -> List[dict]:
-    """Turns the model's picks into ledger rows. Invalid kinds, bad numbers and duplicates are dropped."""
+def build_rows(chunk: Chunk, picks: List[Tuple[str, int]], counters: Dict[str, int],
+              seen: Dict[str, List[Set[str]]], allowed: Optional[Set[str]]) -> List[dict]:
+    """Turns the model's picks into ledger rows: drops invalid kinds/numbers, picks this section's role doesn't
+    call for, implausible spikes, and restatements of something already recorded elsewhere in the document."""
     rows: List[dict] = []
-    seen = set()
+    seen_in_chunk = set()
     for kind, number in picks:
-        if kind not in KIND_BY_VALUE or not (1 <= number <= len(chunk.sentences)) or (kind, number) in seen:
+        if kind not in KIND_BY_VALUE or not (1 <= number <= len(chunk.sentences)) or (kind, number) in seen_in_chunk:
             continue
-        seen.add((kind, number))
+        if allowed is not None and kind not in allowed:
+            continue  # this section's role doesn't call for this kind
+        if counters.get(kind, 0) >= MAX_ITEMS_PER_KIND:
+            continue  # implausible spike guard
+        seen_in_chunk.add((kind, number))
         text = chunk.sentences[number - 1]  # copied from the source, never from the model
+        words = _significant_words(normalise(text))
+        if _is_duplicate(words, seen.setdefault(kind, [])):
+            continue
+        seen[kind].append(words)
         counters[kind] = counters.get(kind, 0) + 1
         rows.append({"kind": KIND_BY_VALUE[kind], "label": f"{LABELS[kind]} {counters[kind]}"[:100], "text": text,
                      "normalised_value": normalise(text), "source_hash": _sha(text)})
@@ -144,22 +234,25 @@ class ExtractLedgerStage(Stage):
         await asyncio.to_thread(clear_ledger, sf, ctx.document_id)  # a re-run starts clean
         await ctx.set_progress(0, len(chunks))
         counters: Dict[str, int] = {}
+        seen: Dict[str, List[Set[str]]] = {}
         skipped = 0
         nonce = secrets.token_hex(8)  # one boundary marker per job, unknown to the document's author
         version = f"{PROMPT_VERSION}:{model}"[:20]
         for i, chunk in enumerate(chunks):
-            picks = await self._picks(ctx, chunk, model, nonce)
+            allowed = allowed_kinds_for(chunk.title)
+            picks = await self._picks(ctx, chunk, model, nonce, allowed)
             if picks is None:
                 skipped += 1
             else:
-                rows = build_rows(chunk, picks, counters)
+                rows = build_rows(chunk, picks, counters, seen, allowed)
                 if rows:
                     await asyncio.to_thread(save_items, sf, ctx.document_id, chunk.section_id, version, rows)
             await ctx.set_progress(i + 1)
         if chunks and skipped * 2 > len(chunks):
             raise StageError("extraction_failed")
 
-    async def _picks(self, ctx: StageContext, chunk: Chunk, model: str, nonce: str) -> Optional[List[Tuple[str, int]]]:
+    async def _picks(self, ctx: StageContext, chunk: Chunk, model: str, nonce: str,
+                     allowed: Optional[Set[str]]) -> Optional[List[Tuple[str, int]]]:
         sf = ctx.session_factory
         digest = _sha(chunk.numbered())
         key = f"{STAGE_NAME}:{STAGE_VERSION}:{digest}:{PROMPT_VERSION}:{model}"
@@ -167,7 +260,8 @@ class ExtractLedgerStage(Stage):
         if cached is not None:
             return [(str(p["kind"]), int(p["sentence"])) for p in cached.get("items", [])]
 
-        system, user = build_prompt(TASK, f"Section title: {chunk.title}\n{chunk.numbered()}", nonce=nonce)
+        task = build_task(allowed)
+        system, user = build_prompt(task, f"Section title: {chunk.title}\n{chunk.numbered()}", nonce=nonce)
         started = time.perf_counter()
         try:
             result = await ctx.gateway.complete(

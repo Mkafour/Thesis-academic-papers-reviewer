@@ -155,9 +155,13 @@ class ServiceFactory:
         cls._mark_real("retention")
 
     @classmethod
-    def demo_banner_active(cls) -> bool:
-        """Returns True if any demo service is currently active."""
-        return bool(cls._demo_areas)
+    def demo_banner_active(cls, areas: "set[str] | None" = None) -> bool:
+        """True if any demo service is active. Pass `areas` to check only the areas a particular
+        page actually uses, so a demo-backed area used by some other action (e.g. the audit-run
+        quota check) doesn't make every other, fully-real page show the banner too."""
+        if areas is None:
+            return bool(cls._demo_areas)
+        return bool(cls._demo_areas & areas)
 
     @classmethod
     def demo_areas(cls) -> set[str]:

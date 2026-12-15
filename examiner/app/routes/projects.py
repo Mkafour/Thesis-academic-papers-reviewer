@@ -33,7 +33,8 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/projects", response_class=HTMLResponse)
 async def projects_page(request: Request, user_id: str = Depends(require_user)):
     """Projects list page — requires authentication."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"project", "document"}))
+    request.state.demo_banner = demo_banner
 
     # Get current user for template
     from app.demo.demo_data import DEMO_USERS
@@ -87,7 +88,8 @@ async def create_project(
 @router.get("/projects/{project_id}", response_class=HTMLResponse)
 async def project_detail(request: Request, project_id: str, user_id: str = Depends(require_user)):
     """Project detail page with version list and upload form."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active({"project", "document"}))
+    request.state.demo_banner = demo_banner
 
     from app.demo.demo_data import DEMO_USERS
     current_user = DEMO_USERS.get(user_id)

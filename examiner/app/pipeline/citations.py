@@ -106,7 +106,12 @@ def _years_match(cite: str, ref: Optional[str]) -> bool:
 def analyse_citations(in_text: List[Tuple[str, InText]], refs: List[ReferenceDraft],
                       numeric_marks: int = 0) -> Optional[CitationAnalysis]:
     """None means "cannot judge": numeric style, too few citations, or the formats do not line up."""
-    if numeric_marks > len(in_text) or len(in_text) < 3 or len(refs) < 3:
+    if len(refs) < 3:
+        return None
+    if numeric_marks == 0 and len(in_text) == 0:
+        uncited = [i for i, r in enumerate(refs) if not r.corporate and r.year]
+        return CitationAnalysis(in_text=[], references=refs, uncited=uncited)
+    if numeric_marks > len(in_text) or len(in_text) < 3:
         return None
     by_surname: Dict[str, List[int]] = {}
     for i, r in enumerate(refs):

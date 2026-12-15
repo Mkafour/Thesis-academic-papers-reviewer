@@ -468,6 +468,17 @@ class LLMCall(Base):
     )
 
 
+class UploadEvent(Base):
+    """One row per successful document upload. Never deleted, even when the document it
+    represents is later replaced — this is what the daily upload quota counts, so replacing
+    or deleting a document can never be used to dodge the limit."""
+    __tablename__ = "upload_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False, index=True)
+
+
 class AuditLog(Base):
     """Immutable audit log for security-relevant actions."""
     __tablename__ = "audit_logs"

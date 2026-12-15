@@ -15,7 +15,8 @@ templates = Jinja2Templates(directory="app/templates")
 @router.get("/", response_class=HTMLResponse)
 async def landing(request: Request):
     """Public landing page — no authentication required."""
-    demo_banner = DemoBannerView(active=ServiceFactory.demo_banner_active())
+    demo_banner = DemoBannerView(active=False)  # landing page touches no analysed data
+    request.state.demo_banner = demo_banner
     return templates.TemplateResponse(
         "landing.html",
         {
