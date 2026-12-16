@@ -479,6 +479,16 @@ class UploadEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False, index=True)
 
 
+class AuditEvent(Base):
+    """One row per audit run started (the "Analyse" button). Never deleted - this is what the
+    daily audit quota counts."""
+    __tablename__ = "audit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False, index=True)
+
+
 class AuditLog(Base):
     """Immutable audit log for security-relevant actions."""
     __tablename__ = "audit_logs"

@@ -784,6 +784,7 @@ main { flex: 1; padding: var(--space-xl) 0; }
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55), var(--shadow-lg);  /* the first shadow dims the page */
     line-height: 1.6;
 }
+.upload-dialog-icon { display: block; margin: 0 auto var(--space-md); }
 .upload-dialog h2 { text-align: center; margin-bottom: var(--space-md); }
 .upload-dialog ol { margin: 0 0 var(--space-lg); padding-left: var(--space-lg); }
 .upload-dialog li { margin-bottom: var(--space-sm); }

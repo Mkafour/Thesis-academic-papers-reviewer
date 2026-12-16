@@ -150,7 +150,7 @@ def test_popup_shows_once_with_the_walkthrough_then_the_cookie_is_cleared(web):
     raw = post(client, pid, headers, token, "report.pdf", docx_bytes()).cookies.get(FLASH_COOKIE)
 
     first = view(client, headers, pid, flash=raw)
-    assert '<dialog open id="upload-help-dialog"' in first.text
+    assert '<dialog id="upload-help-dialog"' in first.text
     assert "Google Docs" in first.text and "Only have a PDF?" in first.text
     assert 'method="dialog"' in first.text  # closes without JavaScript
     cleared = " ".join(first.headers.get_list("set-cookie")).lower()
@@ -220,6 +220,6 @@ def test_popup_uses_the_stylesheet_class_not_inline_styles(web):
     headers, _token = login(client, ALICE)
     pid = new_project(ALICE)
     page = view(client, headers, pid, flash=encode_flash(pid, "macro")).text
-    start = page.index('<dialog open id="upload-help-dialog"')
+    start = page.index('<dialog id="upload-help-dialog"')
     tag = page[start: page.index(">", start)]
     assert 'class="upload-dialog"' in tag and "style=" not in tag

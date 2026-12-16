@@ -76,7 +76,11 @@
     "other": ["Open the file in Word.", "Choose File, then Save As, and save a fresh .docx copy.", "Upload that copy."]
 } %}
 {% if upload_error and upload_error in upload_messages %}
-<dialog open id="upload-help-dialog" class="upload-dialog" role="alertdialog" aria-labelledby="upload-help-title" aria-describedby="upload-help-body">
+<dialog id="upload-help-dialog" class="upload-dialog" role="alertdialog" aria-labelledby="upload-help-title" aria-describedby="upload-help-body">
+    <svg class="upload-dialog-icon" viewBox="0 0 24 24" width="48" height="48" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="11" fill="#dc2626"></circle>
+        <path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"></path>
+    </svg>
     <h2 id="upload-help-title">We couldn’t accept that file</h2>
     <div id="upload-help-body">
         <p>{{ upload_messages[upload_error] }}</p>
@@ -92,6 +96,9 @@
         <button type="submit" class="button button-primary" autofocus>OK</button>
     </form>
 </dialog>
+<script nonce="{{ request.state.csp_nonce }}">
+    document.getElementById("upload-help-dialog").showModal();
+</script>
 {% endif %}
 {% if real_documents and documents|selectattr("status", "in", ["uploaded", "parsing"])|list %}
 <meta http-equiv="refresh" content="4">
