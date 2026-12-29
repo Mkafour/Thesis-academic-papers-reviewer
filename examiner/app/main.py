@@ -95,7 +95,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(StarletteHTTPException, starlette_http_exception_handler)
 
     # Routes
-    from app.routes import landing, health, auth, projects, documents, reports, findings, compare, jobs_api
+    from app.routes import landing, health, auth, projects, documents, reports, findings, compare, jobs_api, viva
     app.include_router(landing.router)
     app.include_router(health.router)
     app.include_router(auth.router)
@@ -104,6 +104,7 @@ def create_app() -> FastAPI:
     app.include_router(reports.router)
     app.include_router(findings.router)
     app.include_router(compare.router)
+    app.include_router(viva.router)
     app.include_router(jobs_api.router)
 
     # Template globals

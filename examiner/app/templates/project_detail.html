@@ -3,6 +3,8 @@
 
 {% block title %}{{ project.title }} — Examiner{% endblock %}
 
+{% block back_link %}<a href="/projects">← Back to projects</a>{% endblock %}
+
 {% block content %}
 {% set parse_reasons = {
     "too_short": "There is too little text to audit. Is the file made of scanned images?",

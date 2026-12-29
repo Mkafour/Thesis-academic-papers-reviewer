@@ -3,6 +3,8 @@
 
 {% block title %}Audit Report — {{ document.file_name }} — Examiner{% endblock %}
 
+{% block back_link %}<a href="/projects/{{ project.id }}">← Back to project</a>{% endblock %}
+
 {% block content %}
 <div class="report-header">
     <div>
@@ -10,6 +12,11 @@
         <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">{{ document.file_name }} — Version {{ document.version_no }}</p>
     </div>
     <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">← Back to project</a>
+</div>
+
+<div style="display: flex; gap: var(--space-sm); margin: var(--space-md) 0 var(--space-lg); flex-wrap: wrap;">
+    <a href="/documents/{{ document.id }}/viva" class="button button-primary">Practice for your viva →</a>
+    <a href="/documents/{{ document.id }}/ledger" class="button button-ghost">What the audit understood</a>
 </div>
 
 {% if document.status in ('uploaded', 'parsing', 'outline_ready', 'analysing', 'failed') %}
@@ -173,5 +180,6 @@
 <!-- Link to the ledger page -->
 <div style="margin-top: var(--space-xl); text-align: center;">
     <a href="/documents/{{ document.id }}/ledger" class="button button-ghost">What the audit understood</a>
+    <a href="/documents/{{ document.id }}/viva" class="button button-ghost">Viva Prep — practice questions</a>
 </div>
 {% endblock %}

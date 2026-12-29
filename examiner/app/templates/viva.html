@@ -1,0 +1,51 @@
+<!-- Phase UI-5: Viva Prep (grounded practice/defense questions) -->
+{% extends "base.html" %}
+
+{% block title %}Viva Prep — {{ project.title }} — Examiner{% endblock %}
+
+{% block back_link %}<a href="/documents/{{ document.id }}/report">← Back to report</a>{% endblock %}
+
+{% block content %}
+<div class="compare-header">
+    <div>
+        <h1>Viva Prep</h1>
+        <p style="color: var(--color-text-muted); margin-top: var(--space-xs);">
+            {{ project.title }} — practice questions grounded in your own document
+            ({{ viva.questions|length }} question{{ "s" if viva.questions|length != 1 else "" }}).
+        </p>
+    </div>
+    <a href="/documents/{{ document.id }}/report" class="button button-ghost button-sm">← Back to report</a>
+</div>
+
+{% if viva.questions %}
+    {% for q in viva.questions %}
+    <article class="finding-card">
+        <header class="finding-header">
+            <div class="finding-meta">
+                {{ badge(q.source_kind|replace("_", " ")|title) }}
+            </div>
+        </header>
+        <div class="finding-body">
+            <p class="finding-explanation"><strong>{{ q.question }}</strong></p>
+            {% if q.evidence %}
+            <details class="finding-evidence">
+                <summary>From your document ({{ q.evidence|length }} passage{{ "s" if q.evidence|length != 1 else "" }})</summary>
+                <ol>
+                    {% for ev in q.evidence %}
+                    <li>
+                        <cite>{{ ev.section_title or ("Section " ~ ev.section_id) }}</cite>
+                        <blockquote>{{ ev.quote }}</blockquote>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </details>
+            {% endif %}
+        </div>
+    </article>
+    {% endfor %}
+{% else %}
+    <div class="compare-empty">
+        <p>No practice questions yet — run the audit to generate them.</p>
+    </div>
+{% endif %}
+{% endblock %}

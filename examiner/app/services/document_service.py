@@ -214,9 +214,9 @@ class RealDocumentService:
         for item in items:
             kind = item.kind.value
             if kind in lists:
-                getattr(spine, lists[kind]).append(item.normalised_value)
+                getattr(spine, lists[kind]).append(item.text)
             elif kind in singles:
-                setattr(spine, singles[kind], item.normalised_value)
+                setattr(spine, singles[kind], item.text)
         return spine
 
     @staticmethod

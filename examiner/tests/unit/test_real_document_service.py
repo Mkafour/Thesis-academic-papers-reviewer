@@ -190,8 +190,8 @@ async def test_ledger_groups_items_and_builds_spine(service, session_factory):
     ledger = await service.get_ledger(ALICE, doc.id)
     assert isinstance(ledger, LedgerView)
     assert [i.label for i in ledger.items_by_kind["objective"]] == ["Objective 1"]
-    assert ledger.spine.objectives == ["assess x"]
-    assert ledger.spine.design == "survey"
+    assert ledger.spine.objectives == ["To assess X"]  # original casing, not the lowercased normalised_value
+    assert ledger.spine.design == "Survey design"  # original casing, not the lowercased normalised_value
     assert await service.get_ledger(BOB, doc.id) is None
 
 

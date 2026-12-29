@@ -298,6 +298,14 @@ class DemoCompareService:
         )
 
 
+class DemoVivaService:
+    """Demo implementation of VivaService - no practice questions until real data exists."""
+
+    async def get_viva(self, user_id: str, document_id: str):
+        from app.schemas import VivaView
+        return VivaView(document_id=document_id, questions=[])
+
+
 class DemoQuotaService:
     """Demo implementation of QuotaService - always allows."""
 

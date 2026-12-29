@@ -5,7 +5,7 @@ const POLL_INTERVAL_MS = 2000;
 const POLL_INTERVAL_QUEUED_MS = 5000;
 const MAX_POLL_DURATION_MS = 60 * 60 * 1000; // 1 hour: a real audit can take 20-30+ minutes on a CPU
 
-const STAGE_ORDER = ['ingest', 'segment', 'extract_ledger', 'rule_checks', 'cross_check', 'verify', 'assemble_report'];
+const STAGE_ORDER = ['ingest', 'segment', 'extract_ledger', 'rule_checks', 'cross_check', 'generate_viva', 'verify', 'assemble_report'];
 const STAGE_STATES = ['pending', 'running', 'completed'];
 
 const FAILURE_MESSAGES = {

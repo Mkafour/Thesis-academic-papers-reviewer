@@ -7,7 +7,7 @@ from datetime import datetime
 from app.schemas import (
     UserView, ProjectView, DocumentView, SectionView,
     JobStatusView, FindingView, ReportView, CompareView, DemoBannerView,
-    LedgerView, LedgerItemView, SpineView
+    LedgerView, LedgerItemView, SpineView, VivaView
 )
 
 
@@ -47,6 +47,11 @@ class ReportService(Protocol):
 @runtime_checkable
 class CompareService(Protocol):
     async def compare_versions(self, user_id: str, project_id: str, from_version: int, to_version: int) -> CompareView: ...
+
+
+@runtime_checkable
+class VivaService(Protocol):
+    async def get_viva(self, user_id: str, document_id: str) -> VivaView: ...
 
 
 @runtime_checkable

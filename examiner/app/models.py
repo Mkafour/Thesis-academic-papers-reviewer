@@ -385,6 +385,21 @@ class FindingDependency(Base):
     )
 
 
+class VivaQuestion(Base):
+    """A grounded practice/defense question for the Viva Prep page - never a Finding: no verdict, no
+    severity, no status. Just a question anchored to the student's own words."""
+    __tablename__ = "viva_questions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    document_id: Mapped[str] = mapped_column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_kind: Mapped[str] = mapped_column(String(30), nullable=False)  # "objective_addressed" | "ledger_item"
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=20)  # lower sorts first
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[List[dict]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=func.now(), nullable=False)
+
+
 class Job(Base):
     """Background job for audit pipeline."""
     __tablename__ = "jobs"

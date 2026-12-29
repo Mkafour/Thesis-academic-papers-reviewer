@@ -70,9 +70,15 @@ _ALIASES = {"bsc": "bsc", "undergraduate": "bsc", "bachelor": "bsc", "bachelors"
             "phd": "phd", "doctorate": "phd", "doctoral": "phd"}
 
 
-def policy_for(level) -> Policy:
+def level_key(level) -> str:
+    """Canonical tier name (bsc/diploma/msc/phd). Unknown levels default to msc - shared by
+    policy_for() (check severity) and the viva-question depth phrasing (app.pipeline.viva)."""
     key = str(getattr(level, "value", level) or "").strip().lower().replace(".", "").replace(" ", "")
-    return POLICIES[_ALIASES.get(key, "msc")]
+    return _ALIASES.get(key, "msc")
+
+
+def policy_for(level) -> Policy:
+    return POLICIES[level_key(level)]
 
 
 def fingerprint(d: FindingDraft) -> str:

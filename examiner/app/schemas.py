@@ -181,6 +181,20 @@ class CompareView(BaseModel):
     resolved_findings: List[FindingView]
 
 
+class VivaQuestionView(BaseModel):
+    """One grounded practice/defense question for the Viva Prep page."""
+    id: str
+    source_kind: str
+    question: str
+    evidence: List[Dict[str, str]]
+
+
+class VivaView(BaseModel):
+    """Full Viva Prep page data."""
+    document_id: str
+    questions: List[VivaQuestionView]
+
+
 class FlashMessage(BaseModel):
     """Flash message for templates."""
     type: Literal["success", "error", "warning", "info"]

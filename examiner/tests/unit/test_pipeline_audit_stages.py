@@ -190,7 +190,10 @@ async def test_cannot_tell_rolls_up_into_one_meta_finding_and_survives_verify(sf
     provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "cannot_tell", "matched_items": []}})
     assert await run_with_gateway(sf, ids["job"], [CrossCheckStage(), VerifyStage()], provider) == "completed"
     got = [f for f in findings(sf, ids["doc"]) if f.type == "objective_alignment_unclear"]
-    assert len(got) == 1 and got[0].evidence == [] and got[0].category == FindingCategory.ARGUMENT
+    assert len(got) == 1 and got[0].category == FindingCategory.ARGUMENT
+    assert {e["role"] for e in got[0].evidence} == {"ambiguous_objective"}
+    assert {e["quote"] for e in got[0].evidence} == {
+        "Remote work has grown (Smith, 2020).", "Jones (2019) agrees with this view."}
 
 
 @pytest.mark.asyncio
@@ -222,6 +225,27 @@ async def test_alignment_check_is_cached_on_rerun(sf):
     await run_with_gateway(sf, ids["job"], [CrossCheckStage()], provider)
     await run_with_gateway(sf, new_job(sf, ids["doc"]), [CrossCheckStage()], provider)
     assert len(provider.calls) == 1  # second run came from the cache
+
+
+@pytest.mark.asyncio
+async def test_not_addressed_finding_reports_how_many_deliveries_were_checked(sf):
+    # setup() only seeds one FINDING-kind ledger item (its two SAMPLE_SIZE items are not an
+    # ALIGNMENT_DELIVERY_KIND); add four CLAIM items to reach 5 total deliveries, which is
+    # more than ALIGNMENT_MAX_DELIVERY_SHOWN (3), forcing a visible "(showing 3 below)" note.
+    ids = setup_alignment(sf, ["Remote work has grown (Smith, 2020)."])
+    with sf() as db:
+        claims = ["Brown et al. (2018) found the opposite.", "Lee (2016) is rarely cited.",
+                  "Patel (2021) adds new data.", "Jones (2019) agrees with this view."]
+        for i, text in enumerate(claims):
+            db.add(LedgerItem(document_id=ids["doc"], section_id=ids["results"], kind=LedgerKind.CLAIM,
+                              label=f"Claim {i}", text=text, normalised_value=text.lower(),
+                              source_hash=f"claim{i}", extractor_version="v1"))
+        db.commit()
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "not_addressed", "matched_items": []}})
+    assert await run_with_gateway(sf, ids["job"], [CrossCheckStage()], provider) == "completed"
+    got = next(f for f in findings(sf, ids["doc"]) if f.type == "objective_not_addressed")
+    assert "5 reported findings/claims" in got.explanation and "showing 3 below" in got.explanation
+    assert len([e for e in got.evidence if e["role"] == "finding_checked"]) == 3
 
 
 @pytest.mark.asyncio

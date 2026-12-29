@@ -58,6 +58,17 @@ ALIGNMENT_PROMPT_VERSION = "argument-v1"
 ALIGNMENT_ASK_KINDS = {"objective", "research_question"}
 ALIGNMENT_DELIVERY_KINDS = {"finding", "claim"}
 ALIGNMENT_MAX_DELIVERY_SHOWN = 3
+ALIGNMENT_MAX_ROLLUP_EVIDENCE = 5
+
+
+def alignment_inputs(ledger: List[LedgerData]) -> Tuple[List[LedgerData], List[LedgerData], str]:
+    """Which ledger items are asks/deliveries for the alignment check, and the numbered delivery text
+    sent to the model. Shared with GenerateVivaQuestionsStage (app.pipeline.viva) so it re-reads the
+    exact same cache keys _check_alignment already wrote, instead of re-asking the model."""
+    asks = [item for item in ledger if item.kind in ALIGNMENT_ASK_KINDS and _usable(item.text)]
+    deliveries = [item for item in ledger if item.kind in ALIGNMENT_DELIVERY_KINDS and _usable(item.text)]
+    numbered = "\n".join(f"[{i + 1}] {d.text}" for i, d in enumerate(deliveries))
+    return asks, deliveries, numbered
 
 
 async def _check_alignment(ctx: StageContext, sections: List[SectionData], ledger: List[LedgerData],
@@ -65,17 +76,14 @@ async def _check_alignment(ctx: StageContext, sections: List[SectionData], ledge
     """One narrow, cached LLM call per stated objective/research question: does any reported finding/claim
     address it? The model only returns a verdict and which items matched - never prose. Only mismatches
     become findings; ambiguous ("cannot_tell") verdicts roll up into one meta-finding when common."""
-    asks = [item for item in ledger if item.kind in ALIGNMENT_ASK_KINDS and _usable(item.text)]
-    deliveries = [item for item in ledger if item.kind in ALIGNMENT_DELIVERY_KINDS and _usable(item.text)]
+    asks, deliveries, numbered = alignment_inputs(ledger)
     if not asks or not deliveries:
         return []
-
-    numbered = "\n".join(f"[{i + 1}] {d.text}" for i, d in enumerate(deliveries))
     sf = ctx.session_factory
     model = (getattr(ctx.settings, f"LLM_{tier.upper()}_MODEL", None)
              or getattr(ctx.settings, "LLM_MODEL", None) or tier)
     drafts: List[FindingDraft] = []
-    cannot_tell_count = 0
+    cannot_tell_asks: List[LedgerData] = []
 
     for ask in asks:
         digest = _sha(f"{ask.text}||{numbered}")
@@ -121,27 +129,34 @@ async def _check_alignment(ctx: StageContext, sections: List[SectionData], ledge
                                      {"verdict": verdict, "matched_items": result.parsed.matched_items})
 
         if verdict == "not_addressed":
+            shown = deliveries[:ALIGNMENT_MAX_DELIVERY_SHOWN]
             evidence = [{"section_id": ask.section_id, "quote": ask.text, "role": "objective"}]
-            for d in deliveries[:ALIGNMENT_MAX_DELIVERY_SHOWN]:
+            for d in shown:
                 evidence.append({"section_id": d.section_id, "quote": d.text, "role": "finding_checked"})
+            coverage = (f"We checked it against all {len(deliveries)} reported findings/claims."
+                        if len(deliveries) <= ALIGNMENT_MAX_DELIVERY_SHOWN else
+                        f"We checked it against {len(deliveries)} reported findings/claims "
+                        f"(showing {len(shown)} below).")
             drafts.append(FindingDraft(
                 "argument", "objective_not_addressed", "medium", 0.45,
                 "The audit could not connect this stated objective to a specific reported finding or "
-                "claim. This may mean the results don't clearly return to it, or the audit simply "
-                "couldn't match the wording - check this yourself.",
+                f"claim. {coverage} This may mean the results don't clearly return to it, or the "
+                "audit simply couldn't match the wording - check this yourself.",
                 evidence,
                 f"Where in your results does this get addressed: \"{ask.text}\"?"))
         elif verdict == "cannot_tell":
-            cannot_tell_count += 1
+            cannot_tell_asks.append(ask)
 
-    if cannot_tell_count and cannot_tell_count >= max(1, (len(asks) + 1) // 2):  # ceiling: "at least half"
+    if cannot_tell_asks and len(cannot_tell_asks) >= max(1, (len(asks) + 1) // 2):  # ceiling: "at least half"
+        rollup_evidence = [{"section_id": a.section_id, "quote": a.text, "role": "ambiguous_objective"}
+                           for a in cannot_tell_asks[:ALIGNMENT_MAX_ROLLUP_EVIDENCE]]
         drafts.append(FindingDraft(
             "argument", "objective_alignment_unclear", "low", 0.3,
-            "The audit could not confidently match your stated objectives or research questions to "
-            "specific reported findings for at least half of them. This may be because the findings are "
-            "phrased differently from the objectives, or because the objectives are broad - check "
-            "yourself that each one is clearly answered somewhere in your results.",
-            [],
+            f"The audit could not confidently match {len(cannot_tell_asks)} of your {len(asks)} stated "
+            "objectives or research questions to specific reported findings. This may be because the "
+            "findings are phrased differently from the objectives, or because the objectives are broad "
+            "- check yourself that each one is clearly answered somewhere in your results.",
+            rollup_evidence,
             "For each of your stated objectives, can you point to exactly where it is addressed in your "
             "results?"))
 

@@ -10,7 +10,7 @@ from app.models import Section
 from app.pipeline.chunking import Chunk, chunk_section
 from app.pipeline.worker import Stage, StageContext, StageError
 
-STAGE_ORDER = ["ingest", "segment", "extract_ledger", "rule_checks", "cross_check", "verify", "assemble_report"]
+STAGE_ORDER = ["ingest", "segment", "extract_ledger", "rule_checks", "cross_check", "generate_viva", "verify", "assemble_report"]
 SKIP_KINDS = {"references", "front_matter", "acknowledgements", "appendix"}
 MIN_SECTION_WORDS = 40
 CHUNK_TOKENS = 1800
@@ -54,5 +54,6 @@ class SegmentStage(Stage):
 def default_stages() -> List[Stage]:
     from app.pipeline.ledger import ExtractLedgerStage
     from app.pipeline.audit_checks import AssembleReportStage, CrossCheckStage, RuleChecksStage, VerifyStage
+    from app.pipeline.viva import GenerateVivaQuestionsStage
     return [IngestStage(), SegmentStage(), ExtractLedgerStage(), RuleChecksStage(), CrossCheckStage(),
-            VerifyStage(), AssembleReportStage()]
+            GenerateVivaQuestionsStage(), VerifyStage(), AssembleReportStage()]

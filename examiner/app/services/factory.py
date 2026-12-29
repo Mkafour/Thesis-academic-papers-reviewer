@@ -5,7 +5,7 @@ from typing import Optional
 from app.config import settings
 from app.services.contracts import (
     ProjectService, DocumentService, AnalysisService,
-    ReportService, CompareService, QuotaService, RetentionService
+    ReportService, CompareService, QuotaService, RetentionService, VivaService
 )
 
 
@@ -26,6 +26,7 @@ class ServiceFactory:
     _analysis_service: Optional[AnalysisService] = None
     _report_service: Optional[ReportService] = None
     _compare_service: Optional[CompareService] = None
+    _viva_service: Optional[VivaService] = None
     _quota_service: Optional[QuotaService] = None
     _retention_service: Optional[RetentionService] = None
 
@@ -39,7 +40,7 @@ class ServiceFactory:
         """
         # Services are created lazily, so resolve them all before checking
         for area in ("project", "document", "analysis", "report",
-                     "compare", "quota", "retention"):
+                     "compare", "quota", "retention", "viva"):
             getattr(cls, f"{area}_service")()
 
         if not settings.is_development and cls._demo_areas:
@@ -153,6 +154,20 @@ class ServiceFactory:
     def set_retention_service(cls, service: RetentionService) -> None:
         cls._retention_service = service
         cls._mark_real("retention")
+
+    # --- Viva Service ---
+    @classmethod
+    def viva_service(cls) -> VivaService:
+        if cls._viva_service is None:
+            from app.demo.demo_services import DemoVivaService
+            cls._viva_service = DemoVivaService()
+            cls._mark_demo("viva")
+        return cls._viva_service
+
+    @classmethod
+    def set_viva_service(cls, service: VivaService) -> None:
+        cls._viva_service = service
+        cls._mark_real("viva")
 
     @classmethod
     def demo_banner_active(cls, areas: "set[str] | None" = None) -> bool:

@@ -10,8 +10,9 @@
     ("extract_ledger", 3, "Extract Ledger — LLM extracts objectives, questions, methods, claims"),
     ("rule_checks", 4, "Rule Checks — Deterministic checks (objectives, citations, certainty, design)"),
     ("cross_check", 5, "Cross-Check — consistency checks across the document"),
-    ("verify", 6, "Verify — Verbatim quote validation against document text"),
-    ("assemble_report", 7, "Assemble Report — Rank findings, severity bands, final report")
+    ("generate_viva", 6, "Viva Prep — Generating grounded practice questions"),
+    ("verify", 7, "Verify — Verbatim quote validation against document text"),
+    ("assemble_report", 8, "Assemble Report — Rank findings, severity bands, final report")
 ] %}
 {% set is_queued = (job_status == "queued") %}
 
