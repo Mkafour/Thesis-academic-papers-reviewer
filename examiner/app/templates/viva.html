@@ -18,8 +18,22 @@
 </div>
 
 {% if viva.questions %}
+    {% set category_labels = {"objective_addressed": "Objectives", "methodology_caveat": "Methodology",
+                               "ledger_item": "Other statements", "finding": "Findings"} %}
+    {% set categories = viva.questions|map(attribute="source_kind")|unique|list %}
+    {% if categories|length > 1 %}
+    <div class="viva-filter-bar" role="group" aria-label="Filter questions by type"
+         style="display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-lg);">
+        <button type="button" class="viva-filter-btn button button-sm button-primary" data-filter="all">All ({{ viva.questions|length }})</button>
+        {% for cat in categories %}
+        <button type="button" class="viva-filter-btn button button-sm button-ghost" data-filter="{{ cat }}">
+            {{ category_labels.get(cat, cat|replace("_", " ")|title) }} ({{ viva.questions|selectattr("source_kind", "equalto", cat)|list|length }})
+        </button>
+        {% endfor %}
+    </div>
+    {% endif %}
     {% for q in viva.questions %}
-    <article class="finding-card">
+    <article class="finding-card" data-category="{{ q.source_kind }}">
         <header class="finding-header">
             <div class="finding-meta">
                 {{ badge(q.source_kind|replace("_", " ")|title) }}
@@ -53,4 +67,8 @@
         <p>No practice questions yet — run the audit to generate them.</p>
     </div>
 {% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/viva-filter.js" nonce="{{ request.state.csp_nonce }}"></script>
 {% endblock %}
