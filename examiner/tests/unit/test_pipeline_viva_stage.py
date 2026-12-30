@@ -119,6 +119,128 @@ async def test_invalid_model_output_falls_back_to_a_fixed_template(sf):
 
 
 @pytest.mark.asyncio
+async def test_methodology_caveat_fires_with_evidence_and_version_stamp(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.DESIGN, "This study used a self-reported questionnaire design."),
+    ])
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = {q.source_kind: q for q in viva_questions(sf, ids["doc"])}
+    caveat = got["methodology_caveat"]
+    assert "self-reported questionnaire design" in caveat.question
+    assert caveat.evidence[0]["caveat_key"] == "self_report_survey"
+    assert caveat.evidence[0]["caveats_version"] == "methodology-caveats-v1"
+
+
+@pytest.mark.asyncio
+async def test_mitigation_documented_in_limitations_suppresses_the_caveat(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.DESIGN, "This study used a self-reported questionnaire design."),
+        (LedgerKind.LIMITATION, "We acknowledge possible social desirability bias in self-reported responses."),
+    ])
+    provider = MockProvider({
+        "cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]},
+        "generate_viva_question": lambda s, u: {"question": "Why does this matter for your study?"},
+    })
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = {q.source_kind for q in viva_questions(sf, ids["doc"])}
+    assert "methodology_caveat" not in got
+
+
+@pytest.mark.asyncio
+async def test_disabled_caveat_key_is_suppressed_via_kill_switch(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.DESIGN, "This study used a self-reported questionnaire design."),
+    ])
+    provider = MockProvider({
+        "cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]},
+        "generate_viva_question": lambda s, u: {"question": "Why does this matter for your study?"},
+    })
+    custom_cfg = SimpleNamespace(**vars(CFG), DISABLED_VIVA_CAVEATS=["self_report_survey"])
+    assert await run_job(ids["job"], session_factory=sf, stages=[CrossCheckStage(), GenerateVivaQuestionsStage()],
+                          gateway=LLMGateway(provider, CFG), settings=custom_cfg,
+                          heartbeat_seconds=5) == "completed"
+    got = {q.source_kind for q in viva_questions(sf, ids["doc"])}
+    assert "methodology_caveat" not in got
+
+
+@pytest.mark.asyncio
+async def test_generic_significance_statement_is_filtered_from_objective_track(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.OBJECTIVE, "This study contributes to the body of knowledge in this field."),
+    ])
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = [q for q in viva_questions(sf, ids["doc"]) if q.source_kind == "objective_addressed"]
+    assert len(got) == 1
+    assert "remote work and team cohesion" in got[0].question.lower()
+
+
+@pytest.mark.asyncio
+async def test_demonstrative_heavy_model_output_falls_back_to_the_fixed_template(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.LIMITATION, "This study was limited to a single urban hospital setting only."),
+    ])
+    provider = MockProvider({
+        "cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]},
+        "generate_viva_question": lambda s, u: {"question": "What do these specific findings mean for your field?"},
+    })
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = {q.source_kind: q for q in viva_questions(sf, ids["doc"])}
+    assert got["ledger_item"].question == (
+        'What is the basis for this statement: "This study was limited to a single urban hospital setting only."?')
+
+
+@pytest.mark.asyncio
+async def test_expanded_generic_phrases_are_filtered_from_objective_track(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.OBJECTIVE, "Methodologically, it extends current practice and is expected to make important contributions to the field."),
+    ])
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = [q for q in viva_questions(sf, ids["doc"]) if q.source_kind == "objective_addressed"]
+    assert len(got) == 1
+    assert "remote work and team cohesion" in got[0].question.lower()
+
+
+@pytest.mark.asyncio
+async def test_objective_cards_are_hard_capped(sf):
+    extra = [(LedgerKind.OBJECTIVE, f"To examine topic {word} in this context.")
+             for word in ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf")]
+    ids = setup(sf, extra_ledger=extra)
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = [q for q in viva_questions(sf, ids["doc"]) if q.source_kind == "objective_addressed"]
+    assert len(got) == 6
+
+
+@pytest.mark.asyncio
+async def test_textbook_truism_without_a_study_anchor_gets_no_card(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.LIMITATION, "Machine learning models are highly dependent on the quality of available data."),
+    ])
+    provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = [q for q in viva_questions(sf, ids["doc"]) if q.source_kind == "ledger_item"]
+    assert len(got) == 0
+
+
+@pytest.mark.asyncio
+async def test_double_negative_model_output_falls_back_to_the_fixed_template(sf):
+    ids = setup(sf, extra_ledger=[
+        (LedgerKind.LIMITATION, "The results do not indicate that the intervention significantly reduced costs."),
+    ])
+    provider = MockProvider({
+        "cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]},
+        "generate_viva_question": lambda s, u: {"question": "Why do the findings fail to indicate that costs did not decrease?"},
+    })
+    assert await run(sf, ids["job"], [CrossCheckStage(), GenerateVivaQuestionsStage()], provider) == "completed"
+    got = {q.source_kind: q for q in viva_questions(sf, ids["doc"])}
+    assert got["ledger_item"].question == (
+        'What is the basis for this statement: "The results do not indicate that the intervention significantly reduced costs."?')
+
+
+@pytest.mark.asyncio
 async def test_rerun_replaces_instead_of_duplicating(sf):
     ids = setup(sf)
     provider = MockProvider({"cross_check_alignment": lambda s, u: {"verdict": "addressed", "matched_items": [1]}})

@@ -3,6 +3,7 @@ grounded, free - just read from Finding.examiner_question) plus the VivaQuestion
 generate_viva pipeline stage computed (addressed-objective matches and leftover ledger items)."""
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Tuple
 
 from sqlalchemy import select
@@ -16,6 +17,12 @@ PRIORITY_BY_CATEGORY = {
     "structure": 0, "methodology": 10, "argument": 15, "evidence": 15,
     "referencing": 20, "consistency": 20, "presentation": 25,
 }
+
+
+def _normalize_question(q: str) -> str:
+    """Lowercased, punctuation-stripped form used only to detect the same question surfacing from
+    two different passages/sources, so it is merged into one card instead of shown twice."""
+    return re.sub(r"[^\w\s]", "", (q or "").lower()).strip()
 
 
 class RealVivaService:
@@ -53,5 +60,17 @@ class RealVivaService:
                                               evidence=evidence)))
 
             ranked.sort(key=lambda t: (t[0], t[1]))
+            merged: Dict[str, VivaQuestionView] = {}
+            for _, _, v in ranked:
+                norm = _normalize_question(v.question)
+                existing = merged.get(norm)
+                if existing is None:
+                    merged[norm] = v
+                    continue
+                seen_quotes = {e.get("quote") for e in existing.evidence}
+                for e in v.evidence:
+                    if e.get("quote") not in seen_quotes:
+                        existing.evidence.append(e)
+                        seen_quotes.add(e.get("quote"))
             return VivaView(document_id=document_id,
-                            questions=[v for _, _, v in ranked][:VIVA_PAGE_CAP])
+                            questions=list(merged.values())[:VIVA_PAGE_CAP])

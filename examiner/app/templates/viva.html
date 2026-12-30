@@ -27,6 +27,11 @@
         </header>
         <div class="finding-body">
             <p class="finding-explanation"><strong>{{ q.question }}</strong></p>
+            {% if q.evidence and q.evidence[0].role == "methodology_caveat" %}
+            <p class="finding-meta" style="font-style: italic; color: var(--color-text-muted);">
+                General methodological consideration for this type of design - not a verdict on your specific work.
+            </p>
+            {% endif %}
             {% if q.evidence %}
             <details class="finding-evidence">
                 <summary>From your document ({{ q.evidence|length }} passage{{ "s" if q.evidence|length != 1 else "" }})</summary>

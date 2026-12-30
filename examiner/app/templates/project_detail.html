@@ -169,10 +169,14 @@
 </form>
 
 <!-- Delete project form -->
-<form action="/projects/{{ project.id }}/delete" method="post" class="upload-form" style="margin-top: var(--space-xl); border-color: var(--color-danger);">
+<form action="/projects/{{ project.id }}/delete" method="post" class="upload-form" style="margin-top: var(--space-xl); border-color: var(--color-danger);" data-confirm="Delete this project and all its versions?">
     {{ csrf_input() }}
     <h3 style="color: var(--color-danger);">Delete project</h3>
     <p>This will permanently delete the project and all its versions. This cannot be undone.</p>
-    <button type="submit" class="button button-danger" onclick="return confirm('Delete this project and all its versions?')">Delete project</button>
+    <button type="submit" class="button button-danger">Delete project</button>
 </form>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/confirm-delete.js" nonce="{{ request.state.csp_nonce }}"></script>
 {% endblock %}

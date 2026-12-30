@@ -55,7 +55,7 @@
         </header>
         <div class="project-card-actions">
             <a href="/projects/{{ project.id }}" class="button button-ghost button-sm">Open</a>
-            <form action="/projects/{{ project.id }}/delete" method="post" style="display: inline;" onsubmit="return confirm('Delete this project and all its versions?')">
+            <form action="/projects/{{ project.id }}/delete" method="post" style="display: inline;" data-confirm="Delete this project and all its versions?">
                 {{ csrf_input() }}
                 <button type="submit" class="button button-ghost button-sm" style="color: var(--color-danger);"
                         aria-label="Delete project" title="Delete project">🗑️</button>
@@ -73,7 +73,7 @@
 </div>
 {% endif %}
 
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
     // Simple toggle for new project form
     document.querySelectorAll('[data-toggle="new-project-form"]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -84,4 +84,8 @@
         });
     });
 </script>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/confirm-delete.js" nonce="{{ request.state.csp_nonce }}"></script>
 {% endblock %}
